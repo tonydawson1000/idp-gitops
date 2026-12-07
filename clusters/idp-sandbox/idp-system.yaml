@@ -1,0 +1,20 @@
+# A namespace for the platform's own small objects, and a record of which cluster this is.
+# It also proves the end-to-end path: git -> Argo CD -> cluster.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: idp-system
+  labels:
+    app.kubernetes.io/part-of: idp
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-info
+  namespace: idp-system
+  labels:
+    app.kubernetes.io/part-of: idp
+data:
+  cluster: idp-sandbox
+  environment: sandbox
+  managed-by: argocd

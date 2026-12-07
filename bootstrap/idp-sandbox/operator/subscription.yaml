@@ -1,0 +1,15 @@
+# Pinned operator version. Upgrades are a reviewed change to channel + startingCSV here, tested on sandbox first,
+# and approved by a person running `make gitops-up`: installPlanApproval is Manual, so nothing upgrades by itself.
+# gitops-1.22 is the first channel whose release notes list OpenShift 4.22 support.
+apiVersion: operators.coreos.com/v1alpha1
+kind: Subscription
+metadata:
+  name: openshift-gitops-operator
+  namespace: openshift-gitops-operator
+spec:
+  name: openshift-gitops-operator
+  source: redhat-operators
+  sourceNamespace: openshift-marketplace
+  channel: gitops-1.22
+  startingCSV: openshift-gitops-operator.v1.22.5
+  installPlanApproval: Manual

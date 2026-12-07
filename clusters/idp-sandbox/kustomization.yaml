@@ -1,0 +1,6 @@
+# Everything idp-sandbox runs. The root application (bootstrap/idp-sandbox/argocd/root-application.yaml) syncs
+# this folder. Platform components are added here as child Applications, in sync-wave order.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - idp-system.yaml

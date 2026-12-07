@@ -1,0 +1,25 @@
+# What the platform team's applications may deploy on idp-sandbox. Widen it deliberately, in review, as
+# components arrive (for example Crossplane's CRDs and namespace).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: openshift-gitops
+spec:
+  description: Platform components for idp-sandbox, from idp-gitops only (ADR-0020 in idp-rosa)
+  sourceRepos:
+    - https://github.com/tonydawson1000/idp-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: openshift-gitops # Application objects only (app of apps)
+    - server: https://kubernetes.default.svc
+      namespace: idp-system
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  # Applications in this project must never change Argo CD's own projects or instance.
+  namespaceResourceBlacklist:
+    - group: argoproj.io
+      kind: AppProject
+    - group: argoproj.io
+      kind: ArgoCD

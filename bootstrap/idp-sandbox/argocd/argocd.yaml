@@ -1,0 +1,26 @@
+# Settings for the default instance the operator creates. Applied with server-side apply, so only these fields
+# are set; the operator keeps managing the rest.
+apiVersion: argoproj.io/v1beta1
+kind: ArgoCD
+metadata:
+  name: openshift-gitops
+  namespace: openshift-gitops
+spec:
+  # Log in with OpenShift only; no local admin account.
+  disableAdmin: true
+  sso:
+    provider: dex
+    dex:
+      openShiftOAuth: true
+  # Nobody gets rights by default; OpenShift cluster admins are Argo CD admins.
+  rbac:
+    defaultPolicy: ""
+    policy: |
+      g, system:cluster-admins, role:admin
+      g, cluster-admins, role:admin
+    scopes: "[groups]"
+  # Public route, OpenShift login only (ADR-0020).
+  server:
+    route:
+      enabled: true
+  resourceTrackingMethod: annotation

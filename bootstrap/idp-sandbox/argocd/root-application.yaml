@@ -1,0 +1,28 @@
+# The root application: everything idp-sandbox runs is under clusters/idp-sandbox/ on main.
+# No resources-finalizer, here or on any child Application: deleting an Application must never delete what it
+# manages (ADR-0019, ADR-0020 in idp-rosa). `make gitops-down` refuses to run if it finds one.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: idp-sandbox-root
+  namespace: openshift-gitops
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/tonydawson1000/idp-gitops.git
+    targetRevision: main
+    path: clusters/idp-sandbox
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openshift-gitops
+  syncPolicy:
+    # Git is the source of truth: removing a manifest from git removes it from the cluster (ADR-0020).
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
