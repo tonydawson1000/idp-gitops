@@ -1,0 +1,12 @@
+# YAML style for manifests and requests (pre-commit and `make lint`).
+extends: default
+rules:
+  document-start: disable # Kubernetes manifests rarely start with ---
+  line-length: disable # long values (URLs, descriptions) are normal in manifests
+  truthy:
+    check-keys: false # Kubernetes keys such as `on` are not booleans
+  comments:
+    min-spaces-from-content: 1
+  indentation:
+    spaces: 2
+    indent-sequences: consistent
