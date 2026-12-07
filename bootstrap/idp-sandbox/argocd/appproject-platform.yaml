@@ -1,5 +1,5 @@
-# What the platform team's applications may deploy on idp-sandbox. Widen it deliberately, in review, as
-# components arrive (for example Crossplane's CRDs and namespace).
+# What the platform team's applications may deploy on idp-sandbox. Never openshift-gitops, never RBAC, Secrets or
+# Argo CD objects. Widen it deliberately, in review, as components arrive (for example Crossplane's CRDs and namespace).
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -11,14 +11,21 @@ spec:
     - https://github.com/tonydawson1000/idp-gitops.git
   destinations:
     - server: https://kubernetes.default.svc
-      namespace: openshift-gitops # Application objects only (app of apps)
-    - server: https://kubernetes.default.svc
       namespace: idp-system
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
-  # Applications in this project must never change Argo CD's own projects or instance.
   namespaceResourceBlacklist:
+    - group: ""
+      kind: Secret
+    - group: rbac.authorization.k8s.io
+      kind: Role
+    - group: rbac.authorization.k8s.io
+      kind: RoleBinding
+    - group: argoproj.io
+      kind: Application
+    - group: argoproj.io
+      kind: ApplicationSet
     - group: argoproj.io
       kind: AppProject
     - group: argoproj.io

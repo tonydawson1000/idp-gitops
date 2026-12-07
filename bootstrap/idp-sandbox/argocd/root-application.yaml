@@ -1,4 +1,5 @@
-# The root application: everything idp-sandbox runs is under clusters/idp-sandbox/ on main.
+# The root application: everything idp-sandbox runs is under clusters/idp-sandbox/ on main. It creates child
+# Applications only (project platform-root); the children deploy the actual components (project platform).
 # No resources-finalizer, here or on any child Application: deleting an Application must never delete what it
 # manages (ADR-0019, ADR-0020 in idp-rosa). `make gitops-down` refuses to run if it finds one.
 apiVersion: argoproj.io/v1alpha1
@@ -7,7 +8,7 @@ metadata:
   name: idp-sandbox-root
   namespace: openshift-gitops
 spec:
-  project: platform
+  project: platform-root
   source:
     repoURL: https://github.com/tonydawson1000/idp-gitops.git
     targetRevision: main
