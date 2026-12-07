@@ -1,0 +1,7 @@
+# A namespace for the platform's own small objects.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: idp-system
+  labels:
+    app.kubernetes.io/part-of: idp

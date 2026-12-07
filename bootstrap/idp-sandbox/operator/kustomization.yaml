@@ -1,0 +1,8 @@
+# Phase 1 of the bootstrap: the OpenShift GitOps operator, pinned (ADR-0020 in idp-rosa).
+# Applied by `make gitops-up` in idp-rosa, never by Argo CD: the bootstrap script owns the operator.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - operatorgroup.yaml
+  - subscription.yaml

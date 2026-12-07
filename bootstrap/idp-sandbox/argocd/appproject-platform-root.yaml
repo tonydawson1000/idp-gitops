@@ -1,0 +1,18 @@
+# The root application's project: it may only create Application objects in openshift-gitops (app of apps).
+# No cluster-scoped kinds, no other namespaces, nothing else in openshift-gitops (no Secrets, RBAC, projects).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-root
+  namespace: openshift-gitops
+spec:
+  description: Root application of idp-sandbox; creates child Applications only (ADR-0020 in idp-rosa)
+  sourceRepos:
+    - https://github.com/tonydawson1000/idp-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: openshift-gitops
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: argoproj.io
+      kind: Application

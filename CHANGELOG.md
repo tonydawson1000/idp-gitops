@@ -5,4 +5,5 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(bootstrap):** bootstrap openshift gitops and the root application on idp-sandbox
 - **chore(repo):** set up the git workflow and repository layout

@@ -1,0 +1,6 @@
+# What the root application (bootstrap/idp-sandbox/argocd/root-application.yaml) syncs: one child Application per
+# platform component, in apps/. Each child deploys its own folder. Order components with sync waves.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - apps/idp-system.yaml

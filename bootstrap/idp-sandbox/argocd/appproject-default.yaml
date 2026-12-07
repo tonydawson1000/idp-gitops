@@ -1,0 +1,11 @@
+# The built-in `default` project allows any repo, any destination and any kind. Empty it, so an Application can
+# only deploy through a project that names what it may do.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: default
+  namespace: openshift-gitops
+spec:
+  sourceRepos: []
+  destinations: []
+  clusterResourceWhitelist: []
