@@ -1,0 +1,17 @@
+# Rights the Argo CD application controller needs for the platform's own kinds (ADR-0023 in idp-rosa). With
+# aggregated cluster roles on, the controller can read everything but change nothing until a role like this adds it.
+# The two labels add these rules to the operator's "admin" aggregation role for the openshift-gitops instance.
+# A ClusterRole is cluster-wide: which namespaces the controller may actually deploy into is set by the projects.
+# Only the bootstrap applies roles with these labels: the admission policy refuses them from Argo CD.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: idp-argocd-controller-platform
+  labels:
+    app.kubernetes.io/managed-by: openshift-gitops
+    argocd/aggregate-to-admin: "true"
+rules:
+  # Platform namespaces (idp-system, idp-smoke) and their configuration.
+  - apiGroups: [""]
+    resources: [namespaces, configmaps]
+    verbs: [create, update, patch, delete]

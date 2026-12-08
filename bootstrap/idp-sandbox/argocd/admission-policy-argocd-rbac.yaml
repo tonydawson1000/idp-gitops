@@ -1,0 +1,66 @@
+# Guardrail on what Argo CD may do with RBAC objects (ADR-0023 in idp-rosa). Argo CD projects can't filter by label
+# or by binding subject, so this built-in Kubernetes admission policy does. It applies only to requests from the
+# service accounts in openshift-gitops (the application controller, the server and the ApplicationSet controller);
+# the bootstrap, run by a cluster admin, is not affected. Argo CD may never:
+#
+#  1. change or delete an RBAC object it didn't create (OpenShift's roles, the operator's, this bootstrap's);
+#  2. create or label a role so that it aggregates into Argo CD's own rights (argocd/*) or Kubernetes' built-in
+#     roles (rbac.authorization.k8s.io/aggregate-to-*);
+#  3. bind cluster-admin;
+#  4. bind anything to its own service accounts or to built-in groups (system:authenticated,
+#     system:serviceaccounts, ...) or built-in users.
+#
+# Built in (GA since Kubernetes 1.30); no extra component. A follow-up may move platform policy to Kyverno.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: idp-argocd-rbac-guardrails
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [rbac.authorization.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [clusterroles, roles, clusterrolebindings, rolebindings]
+  matchConditions:
+    - name: argocd-service-accounts
+      expression: request.userInfo.username.startsWith('system:serviceaccount:openshift-gitops:')
+  variables:
+    - name: current
+      expression: "request.operation == 'DELETE' ? oldObject : object"
+    - name: labels
+      expression: "has(variables.current.metadata.labels) ? variables.current.metadata.labels : {}"
+    - name: isBinding
+      expression: "request.kind.kind == 'ClusterRoleBinding' || request.kind.kind == 'RoleBinding'"
+    - name: subjects
+      expression: >-
+        request.operation != 'DELETE' && variables.isBinding && has(object.subjects) ? object.subjects : []
+  validations:
+    - expression: >-
+        request.operation == 'CREATE' ||
+        (has(oldObject.metadata.annotations) &&
+         'argocd.argoproj.io/tracking-id' in oldObject.metadata.annotations)
+      message: Argo CD may only change or delete RBAC objects that it created itself.
+    - expression: >-
+        !variables.labels.exists(k, k.startsWith('argocd/') ||
+          k.startsWith('rbac.authorization.k8s.io/aggregate-to-'))
+      message: Argo CD may not create roles that aggregate into its own or Kubernetes' built-in roles.
+    - expression: >-
+        request.operation == 'DELETE' || !variables.isBinding || object.roleRef.name != 'cluster-admin'
+      message: Argo CD may not bind cluster-admin.
+    - expression: >-
+        variables.subjects.all(s,
+          !(s.kind == 'ServiceAccount' && has(s.namespace) && s.namespace == 'openshift-gitops') &&
+          !(s.kind == 'Group' && s.name.startsWith('system:')) &&
+          !(s.kind == 'User' && s.name.startsWith('system:')))
+      message: >-
+        Argo CD may not bind roles to its own service accounts, or to built-in users and groups.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: idp-argocd-rbac-guardrails
+spec:
+  policyName: idp-argocd-rbac-guardrails
+  validationActions: [Deny]

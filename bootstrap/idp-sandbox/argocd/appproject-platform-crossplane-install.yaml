@@ -1,0 +1,30 @@
+# Installs Crossplane itself from its pinned upstream Helm chart (ADR-0022, ADR-0023 in idp-rosa). Only the chart
+# repository, only crossplane-system, and only the kinds the chart contains. The chart version is pinned in the
+# application; a project can't pin a version. The controller's RBAC limits which ClusterRoles it may create or bind
+# (clusterrole-controller-crossplane.yaml) and the admission policy limits what they may grant to whom.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-crossplane-install
+  namespace: openshift-gitops
+spec:
+  description: Crossplane core from its pinned Helm chart, into crossplane-system only (ADR-0022 in idp-rosa)
+  sourceRepos:
+    - https://charts.crossplane.io/stable
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: crossplane-system
+  clusterResourceWhitelist:
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ServiceAccount
+    - group: ""
+      kind: Secret
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment

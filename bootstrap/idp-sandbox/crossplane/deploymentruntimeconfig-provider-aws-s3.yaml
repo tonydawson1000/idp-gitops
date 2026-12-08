@@ -1,0 +1,34 @@
+# The S3 provider: the only package that gets the AWS role. The service account name is fixed, because the role's
+# trust policy (stack 30-cluster-iam in idp-rosa) names it exactly; by default Crossplane adds a revision hash. The
+# cluster's pod identity webhook reads the annotation and gives the pod a short-lived web-identity token.
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-aws-s3
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: crossplane-provider-aws
+      annotations:
+        eks.amazonaws.com/role-arn: "${PROVIDER_ROLE_ARN}"
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+          containers:
+            - name: package-runtime
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 768Mi
