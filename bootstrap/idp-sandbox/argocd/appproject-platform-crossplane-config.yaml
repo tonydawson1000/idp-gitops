@@ -1,0 +1,26 @@
+# Crossplane packages and provider configuration from idp-gitops (ADR-0022, ADR-0023 in idp-rosa). Cluster-scoped
+# kinds only: the provider and function packages, and the AWS provider configuration. No CRDs, no RBAC, no
+# namespaced kinds. Golden-path definitions (XRDs and compositions) are added here when they arrive.
+# The provider's runtime configuration, which carries the AWS role, is applied by the bootstrap, not Argo CD.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-crossplane-config
+  namespace: openshift-gitops
+spec:
+  description: Crossplane packages and provider configuration, from idp-gitops only (ADR-0022 in idp-rosa)
+  sourceRepos:
+    - https://github.com/tonydawson1000/idp-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: crossplane-system
+  clusterResourceWhitelist:
+    - group: pkg.crossplane.io
+      kind: Provider
+    - group: pkg.crossplane.io
+      kind: Function
+    - group: aws.m.upbound.io
+      kind: ClusterProviderConfig
+  namespaceResourceBlacklist:
+    - group: "*"
+      kind: "*"

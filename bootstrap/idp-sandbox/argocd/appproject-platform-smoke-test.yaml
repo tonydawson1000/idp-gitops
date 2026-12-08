@@ -1,0 +1,34 @@
+# TEMPORARY: one bucket built from raw S3 managed resources, to prove that git creates, keeps, adopts and deletes an
+# AWS resource through Crossplane before the golden-path API exists (ADR-0023 in idp-rosa). Only idp-smoke, only
+# these kinds. Remove this project, its controller role and the smoke-test application once the API exists: teams
+# never get raw managed resources, which would skip the platform's defaults.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-smoke-test
+  namespace: openshift-gitops
+spec:
+  description: TEMPORARY Crossplane smoke test, idp-smoke only (ADR-0023 in idp-rosa)
+  sourceRepos:
+    - https://github.com/tonydawson1000/idp-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: idp-smoke
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: s3.aws.m.upbound.io
+      kind: Bucket
+    - group: s3.aws.m.upbound.io
+      kind: BucketPublicAccessBlock
+    - group: s3.aws.m.upbound.io
+      kind: BucketOwnershipControls
+    - group: s3.aws.m.upbound.io
+      kind: BucketServerSideEncryptionConfiguration
+    - group: s3.aws.m.upbound.io
+      kind: BucketVersioning
+    - group: s3.aws.m.upbound.io
+      kind: BucketLifecycleConfiguration
+    - group: s3.aws.m.upbound.io
+      kind: BucketPolicy

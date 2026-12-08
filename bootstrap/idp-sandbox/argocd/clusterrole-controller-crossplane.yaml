@@ -1,0 +1,48 @@
+# Rights the Argo CD application controller needs to install Crossplane from its pinned Helm chart and apply its
+# packages and provider configuration (ADR-0022, ADR-0023 in idp-rosa). Namespaced kinds (deployments, secrets,
+# services, service accounts) are granted only in crossplane-system, by rbac-crossplane-system.yaml.
+#
+# The chart creates ClusterRoles that grant more than the controller holds, so the controller needs `escalate` and
+# `bind`. Both are limited to the chart's own role names: the controller can't create or bind any other role that
+# grants rights it doesn't have. Re-check these names when the chart version changes (helm template, then list the
+# ClusterRoles and the roleRefs of the ClusterRoleBindings).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: idp-argocd-controller-crossplane
+  labels:
+    app.kubernetes.io/managed-by: openshift-gitops
+    argocd/aggregate-to-admin: "true"
+rules:
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles, clusterrolebindings]
+    verbs: [create, update, patch, delete]
+  # Every ClusterRole in Crossplane chart 2.5.0.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    verbs: [escalate]
+    resourceNames:
+      - crossplane
+      - crossplane:system:aggregate-to-crossplane
+      - crossplane:allowed-provider-permissions
+      - crossplane-rbac-manager
+      - crossplane-admin
+      - crossplane-edit
+      - crossplane-view
+      - crossplane-browse
+      - crossplane:aggregate-to-admin
+      - crossplane:aggregate-to-edit
+      - crossplane:aggregate-to-view
+      - crossplane:aggregate-to-browse
+  # The roles the chart's ClusterRoleBindings refer to.
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [clusterroles]
+    verbs: [bind]
+    resourceNames: [crossplane, crossplane-rbac-manager, crossplane-admin]
+  # Packages and provider configuration (crossplane-packages and crossplane-config applications).
+  - apiGroups: [pkg.crossplane.io]
+    resources: [providers, functions]
+    verbs: [create, update, patch, delete]
+  - apiGroups: [aws.m.upbound.io]
+    resources: [clusterproviderconfigs]
+    verbs: [create, update, patch, delete]

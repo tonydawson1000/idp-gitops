@@ -1,0 +1,13 @@
+# Phase 3 of the bootstrap, applied as soon as Crossplane's DeploymentRuntimeConfig kind exists: how Crossplane runs
+# each package (ADR-0023 in idp-rosa). The bootstrap owns these, not Argo CD, because the S3 provider's carries the
+# AWS role. Git holds a placeholder, ${PROVIDER_ROLE_ARN}; make gitops-up fills it in from the account it is logged
+# in to and the role name in idp-rosa's config, checks the role exists, and never prints it.
+#
+# All three run under OpenShift's default security policy (restricted-v2): setting the pod and container security
+# contexts here replaces Crossplane's defaults, which fix user and group 2000. OpenShift assigns the IDs instead.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deploymentruntimeconfig-provider-aws-s3.yaml
+  - deploymentruntimeconfig-provider-family-aws.yaml
+  - deploymentruntimeconfig-function-patch-and-transform.yaml

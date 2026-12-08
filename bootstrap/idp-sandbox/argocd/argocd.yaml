@@ -24,3 +24,23 @@ spec:
     route:
       enabled: true
   resourceTrackingMethod: annotation
+  # The controller's rights come only from ClusterRoles labelled for aggregation (ADR-0023 in idp-rosa). The operator
+  # empties its default controller role, which drops its broad RBAC, operator, cluster-configuration and user rights,
+  # and keeps a read-only role. The rights we add are the clusterrole-controller-*.yaml files in this folder.
+  aggregatedClusterRoles: true
+  # Report a child Application's health, so sync waves between child applications wait for each other (Crossplane:
+  # chart, then packages, then provider configuration).
+  resourceHealthChecks:
+    - group: argoproj.io
+      kind: Application
+      check: |
+        hs = {}
+        hs.status = "Progressing"
+        hs.message = ""
+        if obj.status ~= nil and obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+        return hs

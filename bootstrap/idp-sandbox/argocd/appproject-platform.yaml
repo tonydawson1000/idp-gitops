@@ -1,5 +1,6 @@
-# What the platform team's applications may deploy on idp-sandbox. Never openshift-gitops, never RBAC, Secrets or
-# Argo CD objects. Widen it deliberately, in review, as components arrive (for example Crossplane's CRDs and namespace).
+# What the platform team's applications may deploy on idp-sandbox: only the kinds listed, only in idp-system
+# (ADR-0023 in idp-rosa). An allow list, so a kind that appears later (for example Crossplane's AWS resources) is
+# refused until it is listed here deliberately, in review.
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
@@ -15,18 +16,6 @@ spec:
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
-  namespaceResourceBlacklist:
+  namespaceResourceWhitelist:
     - group: ""
-      kind: Secret
-    - group: rbac.authorization.k8s.io
-      kind: Role
-    - group: rbac.authorization.k8s.io
-      kind: RoleBinding
-    - group: argoproj.io
-      kind: Application
-    - group: argoproj.io
-      kind: ApplicationSet
-    - group: argoproj.io
-      kind: AppProject
-    - group: argoproj.io
-      kind: ArgoCD
+      kind: ConfigMap

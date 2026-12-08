@@ -1,10 +1,19 @@
-# Phase 2 of the bootstrap, applied once the operator is running (its CRDs exist):
-# settings for the default Argo CD instance, the locked-down projects and the root application.
+# Phase 2 of the bootstrap, applied once the operator is running (its CRDs exist): settings for the default Argo CD
+# instance, the controller's rights and the admission policy that guards them, the locked-down projects, and the
+# root application.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - argocd.yaml
+  - clusterrole-controller-platform.yaml
+  - clusterrole-controller-crossplane.yaml
+  - clusterrole-controller-smoke-test.yaml
+  - rbac-crossplane-system.yaml
+  - admission-policy-argocd-rbac.yaml
   - appproject-default.yaml
   - appproject-platform-root.yaml
   - appproject-platform.yaml
+  - appproject-platform-crossplane-install.yaml
+  - appproject-platform-crossplane-config.yaml
+  - appproject-platform-smoke-test.yaml
   - root-application.yaml
