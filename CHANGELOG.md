@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(clusters):** install crossplane, its s3 provider and a smoke-test bucket on idp-sandbox
 - **feat(bootstrap):** add argo cd aggregated rights, admission guardrail and crossplane projects
 - **feat(bootstrap):** bootstrap openshift gitops and the root application on idp-sandbox
 - **chore(repo):** set up the git workflow and repository layout
