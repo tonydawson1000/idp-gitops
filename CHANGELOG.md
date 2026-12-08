@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(bootstrap):** request an sts audience token for the s3 provider
 - **fix(clusters):** pass crossplane helm values as a string so nulls apply
 - **fix(clusters):** sync the crossplane chart with server-side apply
 - **feat(clusters):** install crossplane, its s3 provider and a smoke-test bucket on idp-sandbox
