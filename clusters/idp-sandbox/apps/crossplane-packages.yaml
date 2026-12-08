@@ -1,0 +1,29 @@
+# Wave 1: Crossplane packages (the S3 provider, its provider family, and the patch-and-transform function), pinned by
+# digest (ADR-0022). Their runtime configuration, including the S3 provider's AWS role, comes from the bootstrap
+# (phase 3 of make gitops-up). No resources-finalizer (ADR-0020).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-packages
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform-crossplane-config
+  source:
+    repoURL: https://github.com/tonydawson1000/idp-gitops.git
+    targetRevision: main
+    path: clusters/idp-sandbox/crossplane-packages
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

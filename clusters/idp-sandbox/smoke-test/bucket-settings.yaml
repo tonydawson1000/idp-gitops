@@ -1,0 +1,130 @@
+# The platform's bucket defaults (ADR-0022): public access blocked, ACLs off, SSE-S3 with a bucket key, versioning,
+# lifecycle (old versions expire after 30 days; abandoned uploads and expired delete markers cleaned up), and a
+# policy refusing non-TLS access.
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketPublicAccessBlock
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    blockPublicAcls: true
+    blockPublicPolicy: true
+    ignorePublicAcls: true
+    restrictPublicBuckets: true
+---
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketOwnershipControls
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    rule:
+      objectOwnership: BucketOwnerEnforced
+---
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketServerSideEncryptionConfiguration
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    rule:
+      - applyServerSideEncryptionByDefault:
+          sseAlgorithm: AES256
+        bucketKeyEnabled: true
+---
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketVersioning
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    versioningConfiguration:
+      status: Enabled
+---
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketLifecycleConfiguration
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    rule:
+      - id: noncurrent-versions-30d
+        status: Enabled
+        filter:
+          - prefix: ""
+        noncurrentVersionExpiration:
+          - noncurrentDays: 30
+      - id: cleanup-uploads-and-delete-markers
+        status: Enabled
+        filter:
+          - prefix: ""
+        abortIncompleteMultipartUpload:
+          - daysAfterInitiation: 7
+        expiration:
+          - expiredObjectDeleteMarker: true
+---
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: BucketPolicy
+metadata:
+  name: smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    bucketRef:
+      name: smoke-test
+    policy: |
+      {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "DenyInsecureTransport",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": [
+              "arn:aws:s3:::mlz-idp-sandbox-platform-smoke-test",
+              "arn:aws:s3:::mlz-idp-sandbox-platform-smoke-test/*"
+            ],
+            "Condition": { "Bool": { "aws:SecureTransport": "false" } }
+          }
+        ]
+      }

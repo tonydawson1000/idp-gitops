@@ -1,0 +1,13 @@
+# provider-family-aws v2.10.0, pinned by digest and installed explicitly (the S3 provider skips dependency
+# resolution, so nothing unpinned is pulled in). Owns the AWS provider configuration kinds. Prune and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-family-aws
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-family-aws@sha256:23ca31e3079b625c25ff36006743c17737f5d767a7217085503e4ea886293999
+  skipDependencyResolution: true
+  runtimeConfigRef:
+    name: provider-family-aws
