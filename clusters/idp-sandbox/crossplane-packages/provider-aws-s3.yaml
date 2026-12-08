@@ -1,0 +1,13 @@
+# provider-aws-s3 v2.10.0, pinned by digest. The only package with the AWS role: its runtime configuration
+# (provider-aws-s3, applied by the bootstrap) sets the fixed service account the role trusts. Prune and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-aws-s3
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-s3@sha256:704b587d5a45bd3d525f8c1d2ebdf879b01dfb26ca1624cc0166f2121d590024
+  skipDependencyResolution: true
+  runtimeConfigRef:
+    name: provider-aws-s3

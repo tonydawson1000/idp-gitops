@@ -5,6 +5,21 @@ folder from `main` with automated sync, pruning and self-heal: removing a manife
 cluster (ADR-0020 in the `idp-rosa` repository).
 
 The root application (project `platform-root`) may only create child Applications: one per component, in
-`clusters/<cluster>/apps/`, each deploying its own folder in the `platform` project. Order them with sync waves
-(Crossplane, then its provider, then provider config, then the golden-path APIs). Child Applications never carry a
+`clusters/<cluster>/apps/`, each deploying its own folder in the project made for it in the bootstrap. Order them
+with sync waves; the root waits for each wave to be Healthy. Child Applications never carry a
 `resources-finalizer`. To retire a component, remove its manifests first and merge; then remove its Application.
+
+`idp-sandbox` today:
+
+| Wave | Application | Project | What |
+|---|---|---|---|
+| - | `idp-system` | `platform` | The `idp-system` namespace and a `cluster-info` config map |
+| 0 | `crossplane` | `platform-crossplane-install` | Crossplane 2.5.0 from its Helm chart, OpenShift-safe values, only the S3 kinds activated |
+| 1 | `crossplane-packages` | `platform-crossplane-config` | The S3 provider, the AWS provider family and the patch-and-transform function, pinned by digest |
+| 2 | `crossplane-config` | `platform-crossplane-config` | AWS credentials by web identity (`ClusterProviderConfig` `default`) |
+| 3 | `smoke-test` | `platform-smoke-test` | TEMPORARY: bucket `mlz-idp-sandbox-platform-smoke-test` with every platform default, from raw S3 resources |
+
+The packages can't become healthy until `make gitops-up` in `idp-rosa` has applied their runtime configuration
+(bootstrap phase 3), which carries the S3 provider's AWS role. Package objects carry
+`argocd.argoproj.io/sync-options: Prune=false,Delete=false`: removing one from git must not remove its CRDs, which
+would delete every resource of those kinds.

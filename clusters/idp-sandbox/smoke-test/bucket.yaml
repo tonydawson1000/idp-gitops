@@ -1,0 +1,29 @@
+# The bucket. Its AWS name is fixed by the external-name annotation, so tomorrow's cluster adopts it instead of
+# creating another (ADR-0019). Deleting this file deletes the bucket (ADR-0022), but only if it is empty:
+# forceDestroy is false. managementPolicies is explicit: "*" means Crossplane may also delete it.
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: Bucket
+metadata:
+  name: smoke-test
+  annotations:
+    crossplane.io/external-name: mlz-idp-sandbox-platform-smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    forceDestroy: false
+    objectLockEnabled: false
+    tags:
+      project: idp-rosa
+      owner: platform-engineering
+      cost-center: idp-poc
+      managed-by: crossplane
+      env: sandbox
+      ttl: "2027-01-07" # 30 days after the request (ADR-0024); the composition will set this
+      idp:managed-by: crossplane
+      idp:env: sandbox
+      idp:team: platform
+      idp:request: smoke-test

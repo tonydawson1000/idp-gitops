@@ -1,0 +1,28 @@
+# Wave 2: how Crossplane's AWS provider authenticates (web identity through the cluster's OIDC provider; no keys).
+# No resources-finalizer (ADR-0020).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-config
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform-crossplane-config
+  source:
+    repoURL: https://github.com/tonydawson1000/idp-gitops.git
+    targetRevision: main
+    path: clusters/idp-sandbox/crossplane-config
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

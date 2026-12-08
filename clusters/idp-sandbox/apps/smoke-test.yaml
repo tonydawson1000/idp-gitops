@@ -1,0 +1,30 @@
+# Wave 3, TEMPORARY: one bucket from raw S3 managed resources, proving git -> Argo CD -> Crossplane -> AWS before the
+# golden-path API exists (ADR-0023 in idp-rosa). Removed, with its project, once the API exists.
+# To delete the bucket, remove the manifests in smoke-test/ first: deleting only this Application orphans them
+# (no resources-finalizer, ADR-0020) and the bucket stays.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: smoke-test
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform-smoke-test
+  source:
+    repoURL: https://github.com/tonydawson1000/idp-gitops.git
+    targetRevision: main
+    path: clusters/idp-sandbox/smoke-test
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idp-smoke
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

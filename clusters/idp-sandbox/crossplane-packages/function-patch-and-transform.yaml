@@ -1,0 +1,12 @@
+# function-patch-and-transform v0.11.3, pinned by digest. Removing a package from git must never remove it from the
+# cluster (it would delete its CRDs and every object of those kinds): Prune and Delete are off.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-patch-and-transform
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform@sha256:66a95d9bda6639278b8cb65eeb6ae56a4514655cd28908b14ff24dddbaf821aa
+  runtimeConfigRef:
+    name: function-patch-and-transform

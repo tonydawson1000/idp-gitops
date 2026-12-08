@@ -1,0 +1,9 @@
+# The AWS provider's credentials: web identity (IRSA). The pod identity webhook gives the S3 provider's pod a
+# short-lived token for the role named on its service account (set by the bootstrap). No keys, no ARN in git.
+apiVersion: aws.m.upbound.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  credentials:
+    source: IRSA
