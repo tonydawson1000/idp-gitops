@@ -6,6 +6,8 @@
 # `bind`. Both are limited to the chart's own role names: the controller can't create or bind any other role that
 # grants rights it doesn't have. Re-check these names when the chart version changes (helm template, then list the
 # ClusterRoles and the roleRefs of the ClusterRoleBindings).
+# Named `escalate` only works for requests that carry the name in the URL: the crossplane Application must sync with
+# ServerSideApply=true (a plain create has no name in the URL and is refused).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

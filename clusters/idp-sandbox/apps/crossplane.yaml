@@ -63,6 +63,10 @@ spec:
       selfHeal: true
     syncOptions:
       - RespectIgnoreDifferences=true
+      # Server-side apply names every object in the request URL. Kubernetes checks the controller's `escalate` right
+      # against that name, so the controller's escalate grant can stay limited to the chart's role names
+      # (ADR-0023). A plain create carries no name in the URL and would need unrestricted escalate.
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:
