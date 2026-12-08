@@ -15,7 +15,9 @@ spec:
     targetRevision: 2.5.0
     helm:
       releaseName: crossplane
-      valuesObject:
+      # A YAML string, not valuesObject: Argo CD drops null values from valuesObject, and the nulls are what clear
+      # the chart's fixed user ID and CPU limits (checked with helm template).
+      values: |
         # OpenShift's restricted-v2 policy assigns user and group IDs per namespace: clear the chart's fixed 65532.
         securityContextCrossplane:
           runAsUser: null
