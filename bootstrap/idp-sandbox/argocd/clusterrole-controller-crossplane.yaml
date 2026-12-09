@@ -48,3 +48,7 @@ rules:
   - apiGroups: [aws.m.upbound.io]
     resources: [clusterproviderconfigs]
     verbs: [create, update, patch, delete]
+  # Which managed resource kinds are switched on (managedresourceactivationpolicy-idp-platform.yaml).
+  - apiGroups: [apiextensions.crossplane.io]
+    resources: [managedresourceactivationpolicies]
+    verbs: [create, update, patch, delete]

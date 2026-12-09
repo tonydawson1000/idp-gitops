@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(clusters):** switch on managed resource kinds from a git-managed activation policy
 - **fix(clusters):** sign in to azure from the provider family, not a second package
 - **feat(clusters):** add the azure provider, a smoke-test resource group and provider identity guardrails
 - **fix(bootstrap):** request an sts audience token for the s3 provider

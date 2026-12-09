@@ -5,3 +5,4 @@ resources:
   - provider-family-aws.yaml
   - provider-aws-s3.yaml
   - provider-family-azure.yaml
+  - managedresourceactivationpolicy-idp-platform.yaml
