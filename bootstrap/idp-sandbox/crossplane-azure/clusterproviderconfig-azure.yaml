@@ -1,4 +1,4 @@
-# Workload identity federation: the provider reads the projected token (see the provider-azure-azure runtime
+# Workload identity federation: the provider reads the projected token (see the provider-family-azure runtime
 # configuration) and exchanges it for a short-lived Azure token for the managed identity. No secret.
 apiVersion: azure.m.upbound.io/v1beta1
 kind: ClusterProviderConfig

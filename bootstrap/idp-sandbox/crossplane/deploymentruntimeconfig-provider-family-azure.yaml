@@ -1,10 +1,18 @@
-# The Azure provider family: owns the Azure provider configuration kinds and never signs in to Azure, so it gets no
-# token. Runs under restricted-v2 like the other packages.
+# The Azure provider family: it owns the Azure provider configuration kinds and runs the ResourceGroup controller
+# (provider-upjet-azure's "config" package sets up both), so it is the one Azure package that signs in to Azure
+# (ADR-0025 in idp-rosa). Its service account name is fixed, because the managed identity's federated credential
+# (stack 35-azure-identity) trusts exactly system:serviceaccount:crossplane-system:crossplane-provider-azure. The
+# cluster mints a short-lived token for that service account with Azure's token-exchange audience and mounts it where
+# the provider looks by default; the provider exchanges it for an Azure token. No secret, and no Azure webhook. The
+# IDs it signs in with are in the Azure ClusterProviderConfig, which make gitops-up applies (phase 4).
 apiVersion: pkg.crossplane.io/v1beta1
 kind: DeploymentRuntimeConfig
 metadata:
   name: provider-family-azure
 spec:
+  serviceAccountTemplate:
+    metadata:
+      name: crossplane-provider-azure
   deploymentTemplate:
     spec:
       selector: {}
@@ -12,6 +20,14 @@ spec:
         spec:
           securityContext:
             runAsNonRoot: true
+          volumes:
+            - name: azure-identity-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: api://AzureADTokenExchange
+                      expirationSeconds: 3600
+                      path: azure-identity-token
           containers:
             - name: package-runtime
               securityContext:
@@ -20,9 +36,14 @@ spec:
                 readOnlyRootFilesystem: true
                 capabilities:
                   drop: [ALL]
+              volumeMounts:
+                - name: azure-identity-token
+                  mountPath: /var/run/secrets/azure/tokens
+                  readOnly: true
+              # Sized like the S3 provider (FinOps review, 2026-12-09); watch after install.
               resources:
                 requests:
-                  cpu: 50m
-                  memory: 128Mi
-                limits:
+                  cpu: 100m
                   memory: 256Mi
+                limits:
+                  memory: 768Mi

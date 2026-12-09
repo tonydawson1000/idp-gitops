@@ -13,4 +13,3 @@ resources:
   - deploymentruntimeconfig-provider-family-aws.yaml
   - deploymentruntimeconfig-function-patch-and-transform.yaml
   - deploymentruntimeconfig-provider-family-azure.yaml
-  - deploymentruntimeconfig-provider-azure-azure.yaml
