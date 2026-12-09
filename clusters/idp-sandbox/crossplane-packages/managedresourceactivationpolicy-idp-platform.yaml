@@ -1,0 +1,23 @@
+# The managed resource kinds the platform uses: only these get CRDs and controllers (fewer CRDs, less memory).
+# Add a kind here and it is switched on at the next sync, on a running cluster too.
+#
+# Why not the Crossplane chart's provider.defaultActivations: Crossplane's init creates the "default" activation policy
+# from that list once and never updates it (it ignores "already exists"), so a kind added there later never reaches a
+# running cluster (found on 2026-12-09 with Azure's ResourceGroup). The chart keeps one seed entry, because an empty
+# list there means "activate everything". Activation policies add up: a kind is active if any policy names it.
+apiVersion: apiextensions.crossplane.io/v1alpha1
+kind: ManagedResourceActivationPolicy
+metadata:
+  name: idp-platform
+spec:
+  activate:
+    # AWS S3 (bucket golden path; smoke test)
+    - buckets.s3.aws.m.upbound.io
+    - bucketpublicaccessblocks.s3.aws.m.upbound.io
+    - bucketownershipcontrols.s3.aws.m.upbound.io
+    - bucketserversideencryptionconfigurations.s3.aws.m.upbound.io
+    - bucketversionings.s3.aws.m.upbound.io
+    - bucketlifecycleconfigurations.s3.aws.m.upbound.io
+    - bucketpolicies.s3.aws.m.upbound.io
+    # Azure (resource group golden path; smoke test)
+    - resourcegroups.azure.m.upbound.io

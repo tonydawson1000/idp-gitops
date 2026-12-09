@@ -40,17 +40,12 @@ spec:
           limits:
             cpu: null
             memory: 256Mi
-        # Only the managed resource kinds the platform uses get CRDs and controllers (fewer CRDs, less memory).
+        # The kinds the platform uses are switched on by the idp-platform activation policy in crossplane-packages,
+        # which Argo CD keeps up to date. This list only seeds Crossplane's "default" policy, once, at install: it
+        # must not be empty (empty means "activate everything", and the chart's default is "*").
         provider:
           defaultActivations:
             - buckets.s3.aws.m.upbound.io
-            - bucketpublicaccessblocks.s3.aws.m.upbound.io
-            - bucketownershipcontrols.s3.aws.m.upbound.io
-            - bucketserversideencryptionconfigurations.s3.aws.m.upbound.io
-            - bucketversionings.s3.aws.m.upbound.io
-            - bucketlifecycleconfigurations.s3.aws.m.upbound.io
-            - bucketpolicies.s3.aws.m.upbound.io
-            - resourcegroups.azure.m.upbound.io
   destination:
     server: https://kubernetes.default.svc
     namespace: crossplane-system
