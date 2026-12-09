@@ -1,0 +1,28 @@
+# The Azure smoke test (ADR-0025 in idp-rosa): one resource group, the same way as the bucket. Its Azure name is fixed
+# by the external-name annotation, so tomorrow's cluster adopts it (ADR-0019); deleting this file deletes the group.
+# The name must start with mlz-idp-sandbox- (admission policy in the bootstrap, and Azure Policy in stack 35), and the
+# tags are the ones Azure Policy requires. Empty, so free.
+apiVersion: azure.m.upbound.io/v1beta1
+kind: ResourceGroup
+metadata:
+  name: smoke-test
+  annotations:
+    crossplane.io/external-name: mlz-idp-sandbox-platform-smoke-test
+spec:
+  managementPolicies: ["*"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    location: uksouth
+    tags:
+      project: idp-rosa
+      owner: platform-engineering
+      cost-center: idp-poc
+      managed-by: crossplane
+      env: sandbox
+      ttl: "2027-01-08" # 30 days after the request (ADR-0024); the composition will set this
+      idp:managed-by: crossplane
+      idp:env: sandbox
+      idp:team: platform
+      idp:request: smoke-test

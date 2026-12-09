@@ -14,10 +14,10 @@ with sync waves; the root waits for each wave to be Healthy. Child Applications 
 | Wave | Application | Project | What |
 |---|---|---|---|
 | - | `idp-system` | `platform` | The `idp-system` namespace and a `cluster-info` config map |
-| 0 | `crossplane` | `platform-crossplane-install` | Crossplane 2.5.0 from its Helm chart, OpenShift-safe values, only the S3 kinds activated |
-| 1 | `crossplane-packages` | `platform-crossplane-config` | The S3 provider, the AWS provider family and the patch-and-transform function, pinned by digest |
-| 2 | `crossplane-config` | `platform-crossplane-config` | AWS credentials by web identity (`ClusterProviderConfig` `default`) |
-| 3 | `smoke-test` | `platform-smoke-test` | TEMPORARY: bucket `mlz-idp-sandbox-platform-smoke-test` with every platform default, from raw S3 resources |
+| 0 | `crossplane` | `platform-crossplane-install` | Crossplane 2.5.0 from its Helm chart, OpenShift-safe values, only the S3 kinds and Azure's ResourceGroup activated |
+| 1 | `crossplane-packages` | `platform-crossplane-config` | The S3 provider and AWS provider family, the Azure resource group provider and Azure provider family, and the patch-and-transform function, pinned by digest |
+| 2 | `crossplane-config` | `platform-crossplane-config` | AWS credentials by web identity (`ClusterProviderConfig` `default`); the Azure one is applied by the bootstrap (phase 4) because it holds IDs |
+| 3 | `smoke-test` | `platform-smoke-test` | TEMPORARY: bucket `mlz-idp-sandbox-platform-smoke-test` with every platform default, from raw S3 resources, and Azure resource group `mlz-idp-sandbox-platform-smoke-test` in `uksouth` |
 
 The packages can't become healthy until `make gitops-up` in `idp-rosa` has applied their runtime configuration
 (bootstrap phase 3), which carries the S3 provider's AWS role. Package objects carry

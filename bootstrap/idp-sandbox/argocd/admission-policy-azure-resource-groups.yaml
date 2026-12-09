@@ -1,0 +1,43 @@
+# Azure can't limit the Crossplane identity's resource-group rights by name (ADR-0025 in idp-rosa), so the cluster does:
+# every Azure ResourceGroup request must name its Azure group explicitly (crossplane.io/external-name) and under
+# mlz-idp-sandbox-. A request can therefore never adopt, change or delete another group in the subscription. Applies
+# to everyone, Argo CD and people alike; Crossplane's own updates keep the name, so they pass. Delete isn't checked:
+# deleting a request can only delete the group it was allowed to name. Before teams get their own requests, the name
+# will also be bound to the requesting team (security review, 2026-12-09).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: idp-azure-resource-group-names
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      # Both the namespaced kind and the provider's legacy cluster-scoped one, in case it is ever activated.
+      - apiGroups: [azure.m.upbound.io, azure.upbound.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [resourcegroups]
+  variables:
+    - name: externalName
+      expression: >-
+        has(object.metadata.annotations) && 'crossplane.io/external-name' in object.metadata.annotations
+        ? object.metadata.annotations['crossplane.io/external-name'] : ''
+  validations:
+    # Lower case only: Azure group names are case-insensitive, so two spellings would be the same group.
+    - expression: variables.externalName.matches('^mlz-idp-sandbox-[a-z0-9]+(-[a-z0-9]+)*$')
+      messageExpression: >-
+        'Azure resource groups must set crossplane.io/external-name to a lower-case name starting with mlz-idp-sandbox- (got "'
+        + variables.externalName + '"); see ADR-0025 in idp-rosa.'
+    - expression: >-
+        request.operation == 'CREATE' ||
+        (has(oldObject.metadata.annotations) && 'crossplane.io/external-name' in oldObject.metadata.annotations &&
+         oldObject.metadata.annotations['crossplane.io/external-name'] == variables.externalName)
+      message: The Azure name of a resource group (crossplane.io/external-name) can't be changed.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: idp-azure-resource-group-names
+spec:
+  policyName: idp-azure-resource-group-names
+  validationActions: [Deny]

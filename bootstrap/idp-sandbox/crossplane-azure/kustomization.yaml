@@ -1,0 +1,10 @@
+# Phase 4 of the bootstrap, applied as soon as the Azure provider family has created the ClusterProviderConfig kind:
+# the Azure provider's sign-in (ADR-0025 in idp-rosa). The provider accepts the tenant, subscription and client IDs only
+# as literal fields, so the bootstrap owns this object, not Argo CD, and git holds placeholders. make gitops-up fills
+# them in from the subscription in your environment file and the managed identity named in idp-rosa's config, after
+# checking read-only that the identity's federated credential trusts exactly this cluster and service account. It never
+# prints them.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - clusterproviderconfig-azure.yaml

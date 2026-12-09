@@ -1,0 +1,14 @@
+# provider-azure-azure v2.8.0, pinned by digest: Azure's "azure" group, which holds ResourceGroup (ADR-0025 in
+# idp-rosa). The only Azure package that signs in: its runtime configuration (provider-azure-azure, applied by the
+# bootstrap) sets the service account the managed identity trusts and mounts its token. Prune and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-azure
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-azure-azure@sha256:fc5b6893e8876248a0294af373946c452b538bcee55ad45bed34a6a80fcd9f9f
+  skipDependencyResolution: true
+  runtimeConfigRef:
+    name: provider-azure-azure

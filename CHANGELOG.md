@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(clusters):** add the azure provider, a smoke-test resource group and provider identity guardrails
 - **fix(bootstrap):** request an sts audience token for the s3 provider
 - **fix(clusters):** pass crossplane helm values as a string so nulls apply
 - **fix(clusters):** sync the crossplane chart with server-side apply

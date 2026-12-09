@@ -10,6 +10,8 @@ resources:
   - clusterrole-controller-smoke-test.yaml
   - rbac-crossplane-system.yaml
   - admission-policy-argocd-rbac.yaml
+  - admission-policy-azure-resource-groups.yaml
+  - admission-policy-crossplane-provider-identity.yaml
   - appproject-default.yaml
   - appproject-platform-root.yaml
   - appproject-platform.yaml

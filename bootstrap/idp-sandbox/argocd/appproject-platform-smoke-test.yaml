@@ -1,5 +1,5 @@
-# TEMPORARY: one bucket built from raw S3 managed resources, to prove that git creates, keeps, adopts and deletes an
-# AWS resource through Crossplane before the golden-path API exists (ADR-0023 in idp-rosa). Only idp-smoke, only
+# TEMPORARY: one bucket built from raw S3 managed resources, and one Azure resource group, to prove that git creates, keeps, adopts and deletes an
+# AWS (and Azure) resource through Crossplane before the golden-path API exists (ADR-0023 in idp-rosa). Only idp-smoke, only
 # these kinds. Remove this project, its controller role and the smoke-test application once the API exists: teams
 # never get raw managed resources, which would skip the platform's defaults.
 apiVersion: argoproj.io/v1alpha1
@@ -32,3 +32,5 @@ spec:
       kind: BucketLifecycleConfiguration
     - group: s3.aws.m.upbound.io
       kind: BucketPolicy
+    - group: azure.m.upbound.io
+      kind: ResourceGroup

@@ -1,0 +1,12 @@
+# Workload identity federation: the provider reads the projected token (see the provider-azure-azure runtime
+# configuration) and exchanges it for a short-lived Azure token for the managed identity. No secret.
+apiVersion: azure.m.upbound.io/v1beta1
+kind: ClusterProviderConfig
+metadata:
+  name: default
+spec:
+  credentials:
+    source: OIDCTokenFile
+  subscriptionID: "${AZURE_SUBSCRIPTION_ID}"
+  tenantID: "${AZURE_TENANT_ID}"
+  clientID: "${AZURE_CLIENT_ID}"

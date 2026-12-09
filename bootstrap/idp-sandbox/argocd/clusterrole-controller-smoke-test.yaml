@@ -1,4 +1,4 @@
-# TEMPORARY: lets the smoke-test application create raw S3 managed resources (in idp-smoke only, set by the
+# TEMPORARY: lets the smoke-test application create raw S3 and Azure managed resources (in idp-smoke only, set by the
 # platform-smoke-test project). Remove with that project once the golden-path API exists (ADR-0023 in idp-rosa).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -17,4 +17,7 @@ rules:
       - bucketversionings
       - bucketlifecycleconfigurations
       - bucketpolicies
+    verbs: [create, update, patch, delete]
+  - apiGroups: [azure.m.upbound.io]
+    resources: [resourcegroups]
     verbs: [create, update, patch, delete]

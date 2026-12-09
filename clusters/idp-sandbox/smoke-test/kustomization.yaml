@@ -1,4 +1,5 @@
-# TEMPORARY smoke test (ADR-0023 in idp-rosa): one bucket with every platform default, from raw S3 managed resources.
+# TEMPORARY smoke test (ADR-0023, ADR-0025 in idp-rosa): one bucket with every platform default, from raw S3 managed
+# resources, and one Azure resource group.
 # The golden-path composition will build exactly this from a team's request.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -7,3 +8,4 @@ resources:
   - namespace.yaml
   - bucket.yaml
   - bucket-settings.yaml
+  - resource-group.yaml
