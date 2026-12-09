@@ -1,0 +1,91 @@
+# Only the reviewed provider images may run with a cloud identity (ADR-0023, ADR-0025 in idp-rosa). Two runtime
+# configurations carry one: provider-aws-s3 (the AWS role) and provider-azure-azure (the Azure token). Kubernetes has
+# no "may use this service account" check, so without these policies a merged change could run any image as those
+# providers' service accounts and get a usable cloud token.
+#
+# 1. A Provider may use an identity-carrying runtime configuration only if it is that provider, from its own pinned
+#    package; and those providers may only use their own runtime configuration. Applies to everyone.
+# 2. Argo CD may not deploy a workload that runs as a provider's service account or mounts a cloud-audience token.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: idp-crossplane-provider-identity
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [pkg.crossplane.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [providers]
+  variables:
+    # runtime configuration name -> the only package (image, pinned by digest) that may use it
+    - name: identityPackages
+      expression: >-
+        {'provider-aws-s3': 'xpkg.crossplane.io/crossplane-contrib/provider-aws-s3@sha256:',
+         'provider-azure-azure': 'xpkg.crossplane.io/crossplane-contrib/provider-azure-azure@sha256:'}
+    - name: runtimeConfig
+      expression: >-
+        has(object.spec.runtimeConfigRef) && has(object.spec.runtimeConfigRef.name)
+        ? object.spec.runtimeConfigRef.name : ''
+  validations:
+    - expression: >-
+        !(variables.runtimeConfig in variables.identityPackages) ||
+        (object.metadata.name == variables.runtimeConfig &&
+         object.spec.package.startsWith(variables.identityPackages[variables.runtimeConfig]))
+      message: >-
+        A runtime configuration that carries a cloud identity may only be used by its own provider, from its own
+        package pinned by digest.
+    - expression: >-
+        !(object.metadata.name in variables.identityPackages) || variables.runtimeConfig == object.metadata.name
+      message: Providers with a cloud identity must use their own runtime configuration.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: idp-crossplane-provider-identity
+spec:
+  policyName: idp-crossplane-provider-identity
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: idp-argocd-no-provider-identity
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [deployments]
+  matchConditions:
+    - name: argocd-service-accounts
+      expression: request.userInfo.username.startsWith('system:serviceaccount:openshift-gitops:')
+  variables:
+    - name: pod
+      expression: object.spec.template.spec
+    - name: identityAccounts
+      expression: "['crossplane-provider-aws', 'crossplane-provider-azure']"
+    - name: identityAudiences
+      expression: "['sts.amazonaws.com', 'api://AzureADTokenExchange']"
+  validations:
+    - expression: >-
+        !(has(variables.pod.serviceAccountName) && variables.pod.serviceAccountName in variables.identityAccounts) &&
+        !(has(variables.pod.serviceAccount) && variables.pod.serviceAccount in variables.identityAccounts)
+      message: Argo CD may not deploy workloads that run as a Crossplane provider's cloud-identity service account.
+    - expression: >-
+        !has(variables.pod.volumes) || variables.pod.volumes.all(v,
+          !has(v.projected) || !has(v.projected.sources) || v.projected.sources.all(s,
+            !has(s.serviceAccountToken) || !has(s.serviceAccountToken.audience) ||
+            !(s.serviceAccountToken.audience in variables.identityAudiences)))
+      message: Argo CD may not deploy workloads that mount a token for a cloud provider's audience.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: idp-argocd-no-provider-identity
+spec:
+  policyName: idp-argocd-no-provider-identity
+  validationActions: [Deny]
