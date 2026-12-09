@@ -1,5 +1,8 @@
-# provider-family-azure v2.8.0, pinned by digest and installed explicitly (the resource group provider skips
-# dependency resolution). Owns the Azure provider configuration kinds; never signs in. Prune and Delete off.
+# provider-family-azure v2.8.0, pinned by digest: owns the Azure provider configuration kinds and runs the
+# ResourceGroup controller, so it is the only Azure package (ADR-0025 in idp-rosa). It signs in: its runtime
+# configuration (provider-family-azure, applied by the bootstrap) sets the service account the managed identity
+# trusts and mounts its token. A second Azure package would claim the same kinds and both would fail. Prune and
+# Delete off.
 apiVersion: pkg.crossplane.io/v1
 kind: Provider
 metadata:

@@ -1,5 +1,5 @@
 # Only the reviewed provider images may run with a cloud identity (ADR-0023, ADR-0025 in idp-rosa). Two runtime
-# configurations carry one: provider-aws-s3 (the AWS role) and provider-azure-azure (the Azure token). Kubernetes has
+# configurations carry one: provider-aws-s3 (the AWS role) and provider-family-azure (the Azure token). Kubernetes has
 # no "may use this service account" check, so without these policies a merged change could run any image as those
 # providers' service accounts and get a usable cloud token.
 #
@@ -23,7 +23,7 @@ spec:
     - name: identityPackages
       expression: >-
         {'provider-aws-s3': 'xpkg.crossplane.io/crossplane-contrib/provider-aws-s3@sha256:',
-         'provider-azure-azure': 'xpkg.crossplane.io/crossplane-contrib/provider-azure-azure@sha256:'}
+         'provider-family-azure': 'xpkg.crossplane.io/crossplane-contrib/provider-family-azure@sha256:'}
     - name: runtimeConfig
       expression: >-
         has(object.spec.runtimeConfigRef) && has(object.spec.runtimeConfigRef.name)
