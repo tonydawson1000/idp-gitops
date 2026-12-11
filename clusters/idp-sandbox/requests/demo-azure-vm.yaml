@@ -1,5 +1,4 @@
-# Demo request for the Azure VM golden path (ADR-0027 in idp-rosa). To create it, add this file to kustomization.yaml
-# in this folder; to delete the VM and everything made with it, remove it again. Set ttl to tomorrow.
+# Demo request for the Azure VM golden path (ADR-0027 in idp-rosa). Listed in kustomization.yaml in this folder; to delete the VM and everything made with it, remove it again. Set ttl to tomorrow.
 apiVersion: compute.idp.internal/v1alpha1
 kind: AzureVirtualMachine
 metadata:

@@ -6,3 +6,4 @@ namespace: idp-requests
 resources:
   - namespace.yaml
   - demo-aws-vm.yaml
+  - demo-azure-vm.yaml
