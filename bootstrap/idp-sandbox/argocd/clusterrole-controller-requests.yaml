@@ -1,6 +1,7 @@
-# Lets the requests application create golden-path requests: every kind in the platform's API group
-# compute.idp.internal (ADR-0026 in idp-rosa). Where is set by the platform-requests project (idp-requests only).
-# Raw managed resources are not included: a request can only be made through an API's template.
+# Lets the requests application create golden-path requests in the platform's API group compute.idp.internal
+# (ADR-0026 in idp-rosa). Where is set by the platform-requests project (idp-requests only). Each API's requests are
+# listed by name (make gitops-up refuses wildcards in Argo CD's rights): add a line here with each new API. Raw managed
+# resources are not included: a request can only be made through an API's template.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -10,5 +11,5 @@ metadata:
     argocd/aggregate-to-admin: "true"
 rules:
   - apiGroups: [compute.idp.internal]
-    resources: ["*"]
+    resources: [awsvirtualmachines]
     verbs: [create, update, patch, delete]
