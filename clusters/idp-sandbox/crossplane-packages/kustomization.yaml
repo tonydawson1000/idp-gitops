@@ -10,4 +10,8 @@ resources:
   - function-go-templating.yaml
   - function-environment-configs.yaml
   - function-auto-ready.yaml
+  - provider-azure-compute.yaml
+  - provider-azure-network.yaml
+  - provider-azure-keyvault.yaml
+  - provider-azure-devtestlab.yaml
   - managedresourceactivationpolicy-idp-platform.yaml

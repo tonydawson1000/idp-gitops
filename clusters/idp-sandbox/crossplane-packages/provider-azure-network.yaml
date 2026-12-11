@@ -1,0 +1,14 @@
+# provider-azure-network v2.8.0 (the provider family's version), pinned by digest: the Azure VM golden path's virtual networks, subnets, network security groups and interfaces
+# (ADR-0027 in idp-rosa). Its runtime configuration (applied by the bootstrap) carries the VM identity's token. Prune
+# and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-azure-network
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-azure-network@sha256:c686860a7f74c38086620290d790c76fed84a04ffd0693445561a0aec7b23a4c
+  skipDependencyResolution: true
+  runtimeConfigRef:
+    name: provider-azure-network

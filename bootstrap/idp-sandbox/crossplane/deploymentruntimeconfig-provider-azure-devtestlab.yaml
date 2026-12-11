@@ -1,0 +1,45 @@
+# provider-azure-devtestlab, part of the Azure VM golden path (ADR-0027 in idp-rosa): nightly shutdown schedules. Signs in like the provider family
+# (ADR-0025), but as the VM providers' own managed identity (stack 37-azure-vm), through the "vm" provider
+# configuration. Its service account name is fixed because that identity's federated credential trusts exactly
+# system:serviceaccount:crossplane-system:crossplane-provider-azure-devtestlab. Requests are a first guess: watch after install.
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-azure-devtestlab
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: crossplane-provider-azure-devtestlab
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+          volumes:
+            - name: azure-identity-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: api://AzureADTokenExchange
+                      expirationSeconds: 3600
+                      path: azure-identity-token
+          containers:
+            - name: package-runtime
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: azure-identity-token
+                  mountPath: /var/run/secrets/azure/tokens
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi

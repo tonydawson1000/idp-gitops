@@ -19,3 +19,7 @@ resources:
   - deploymentruntimeconfig-function-go-templating.yaml
   - deploymentruntimeconfig-function-environment-configs.yaml
   - deploymentruntimeconfig-function-auto-ready.yaml
+  - deploymentruntimeconfig-provider-azure-compute.yaml
+  - deploymentruntimeconfig-provider-azure-network.yaml
+  - deploymentruntimeconfig-provider-azure-keyvault.yaml
+  - deploymentruntimeconfig-provider-azure-devtestlab.yaml

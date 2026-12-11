@@ -1,0 +1,374 @@
+# What an AzureVirtualMachine request becomes (ADR-0027 in idp-rosa), all in the platform's VM resource group (made by
+# idp-rosa's stack 37; the VM providers' role is assigned on that group only), every name ending in <name>-<id>:
+#
+#   network            its own virtual network and subnet: no default outbound access, a Key Vault service endpoint;
+#                      a network security group with no inbound rules and outbound HTTPS to Azure Key Vault only
+#   VM                 private IP only, allowed size and pinned image, admin user with a placeholder SSH key and
+#                      password SSH off, system-assigned identity, boot diagnostics (serial console), shut down nightly
+#   key vault          per VM: the VM may only set secrets; the configured reader may get and list them
+#
+# Everything uses the VM providers' own identity ("vm" sign-in). On first boot the VM sets a
+# random password for the admin user and writes it to its vault (secret "admin"), using only Python's standard library
+# (it can reach nothing but its vault, so nothing is installed). The script runs once: a change reaches new VMs only.
+#
+# The resource group, sizes, images, disk, network, shutdown, the tenant and the reader come from the idp-azure-vm EnvironmentConfig, which
+# make gitops-up builds from idp-rosa's config/<env>/azure-vm.yaml. Azure Policy on the group (stack 37-azure-vm)
+# refuses anything outside that config, whatever this template says.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: azurevirtualmachines.compute.idp.internal
+spec:
+  compositeTypeRef:
+    apiVersion: compute.idp.internal/v1alpha1
+    kind: AzureVirtualMachine
+  mode: Pipeline
+  pipeline:
+    - step: platform-settings
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: idp-azure-vm
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $xr := .observed.composite.resource }}
+            {{- $env := index .context "apiextensions.crossplane.io/environment" }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $name := $xr.metadata.name }}
+            {{- $spec := $xr.spec }}
+            {{- $size := index $env.sizes $spec.size }}
+            {{- if not $size }}
+            {{- fail (printf "size %q isn't offered; choose one of: %s" $spec.size (keys $env.sizes | sortAlpha | join ", ")) }}
+            {{- end }}
+            {{- $image := index $env.images $spec.image }}
+            {{- if not $image }}
+            {{- fail (printf "image %q isn't offered; choose one of: %s" $spec.image (keys $env.images | sortAlpha | join ", ")) }}
+            {{- end }}
+            {{- $disk := int $spec.diskGb }}
+            {{- if or (lt $disk (int $env.diskGb.min)) (gt $disk (int $env.diskGb.max)) }}
+            {{- fail (printf "diskGb must be between %v and %v" $env.diskGb.min $env.diskGb.max) }}
+            {{- end }}
+            {{- $rg := $env.resourceGroup }}
+            {{- /* Unique in the shared group whichever namespace the request is in: the name plus 6 hex of its uid. */}}
+            {{- $id := printf "%s-%s" $name (sha1sum $xr.metadata.uid | trunc 6) }}
+            {{- $vmName := printf "vm-%s" $id }}
+            {{- $vault := printf "idpvm%s" (sha1sum $xr.metadata.uid | trunc 16) }}
+            {{- $loc := $env.location }}
+            {{- $pc := $env.providerConfig }}
+            {{- $tags := dict
+                  "idp:vm" $id
+                  "project" "idp-rosa"
+                  "owner" "platform-engineering"
+                  "cost-center" "idp-poc"
+                  "managed-by" "crossplane"
+                  "env" $env.env
+                  "ttl" $spec.ttl
+                  "idp:managed-by" "crossplane"
+                  "idp:env" $env.env
+                  "idp:team" $spec.team
+                  "idp:request" (printf "%s.%s" $ns $name) }}
+            {{- $script := `#!/bin/bash
+            # First boot of an Azure golden-path VM (ADR-0027 in idp-rosa). Never prints or logs the password.
+            set -euo pipefail
+            exec >>/var/log/idp-first-boot.log 2>&1
+            ADMIN='__ADMIN__'
+            VAULT='__VAULT__'
+            echo "$(date -Is) first boot: start"
+            id "$ADMIN" >/dev/null 2>&1 || useradd -m "$ADMIN"
+            usermod -aG wheel "$ADMIN"
+            umask 077
+            PW="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+            printf '%s:%s\n' "$ADMIN" "$PW" | chpasswd
+            export ADMIN VAULT PW
+            # Token from the instance metadata service, then the vault's REST API over the service endpoint. The vault
+            # and its access policy may come after the VM: keep trying for twenty minutes.
+            if python3 - <<'PY'
+            import json, os, time, urllib.request
+            imds = ("http://169.254.169.254/metadata/identity/oauth2/token"
+                    "?api-version=2018-02-01&resource=https%3A%2F%2Fvault.azure.net")
+            url = "https://%s.vault.azure.net/secrets/admin?api-version=7.4" % os.environ["VAULT"]
+            body = json.dumps({"contentType": "application/json", "value": json.dumps(
+                {"username": os.environ["ADMIN"], "password": os.environ["PW"]})}).encode()
+            for _ in range(120):
+                try:
+                    req = urllib.request.Request(imds, headers={"Metadata": "true"})
+                    token = json.load(urllib.request.urlopen(req, timeout=10))["access_token"]
+                    req = urllib.request.Request(url, data=body, method="PUT", headers={
+                        "Authorization": "Bearer " + token, "Content-Type": "application/json"})
+                    urllib.request.urlopen(req, timeout=10)
+                    raise SystemExit(0)
+                except SystemExit:
+                    raise
+                except Exception as e:
+                    print("not yet: %s" % type(e).__name__, flush=True)
+                    time.sleep(10)
+            raise SystemExit(1)
+            PY
+            then
+              unset PW
+              echo "$(date -Is) first boot: admin password stored in vault $VAULT"
+              exit 0
+            fi
+            unset PW
+            passwd -l "$ADMIN"
+            echo "$(date -Is) first boot: couldn't store the admin password, so the account is locked"
+            exit 1
+            ` }}
+            {{- $script = $script | replace "__ADMIN__" $spec.adminUsername | replace "__VAULT__" $vault }}
+            ---
+            apiVersion: network.azure.m.upbound.io/v1beta1
+            kind: VirtualNetwork
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: network
+                crossplane.io/external-name: vnet-{{ $id }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                location: {{ $loc }}
+                addressSpace: [{{ $env.addressSpace }}]
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: network.azure.m.upbound.io/v1beta1
+            kind: Subnet
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: subnet
+                crossplane.io/external-name: vms
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                virtualNetworkNameSelector:
+                  matchControllerRef: true
+                addressPrefixes: [{{ $env.addressSpace }}]
+                defaultOutboundAccessEnabled: false
+                serviceEndpoints: [Microsoft.KeyVault]
+            ---
+            apiVersion: network.azure.m.upbound.io/v1beta1
+            kind: SecurityGroup
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: security-group
+                crossplane.io/external-name: nsg-{{ $id }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                location: {{ $loc }}
+                securityRule:
+                  - name: key-vault-https-out
+                    description: The VM's own key vault, over the service endpoint
+                    priority: 100
+                    direction: Outbound
+                    access: Allow
+                    protocol: Tcp
+                    sourcePortRange: "*"
+                    destinationPortRange: "443"
+                    sourceAddressPrefix: VirtualNetwork
+                    destinationAddressPrefix: AzureKeyVault
+                  - name: deny-internet-out
+                    description: Nothing else leaves the network
+                    priority: 4000
+                    direction: Outbound
+                    access: Deny
+                    protocol: "*"
+                    sourcePortRange: "*"
+                    destinationPortRange: "*"
+                    sourceAddressPrefix: "*"
+                    destinationAddressPrefix: Internet
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: network.azure.m.upbound.io/v1beta1
+            kind: SubnetNetworkSecurityGroupAssociation
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: subnet-security-group
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                subnetIdSelector:
+                  matchControllerRef: true
+                networkSecurityGroupIdSelector:
+                  matchControllerRef: true
+            ---
+            apiVersion: network.azure.m.upbound.io/v1beta1
+            kind: NetworkInterface
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: network-interface
+                crossplane.io/external-name: nic-{{ $id }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                location: {{ $loc }}
+                ipConfiguration:
+                  - name: internal
+                    privateIpAddressAllocation: Dynamic
+                    subnetIdSelector:
+                      matchControllerRef: true
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: {{ $name }}-first-boot
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: first-boot
+            type: Opaque
+            stringData:
+              customData: {{ $script | b64enc }}
+            ---
+            apiVersion: compute.azure.m.upbound.io/v1beta1
+            kind: LinuxVirtualMachine
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: vm
+                crossplane.io/external-name: {{ $vmName }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                location: {{ $loc }}
+                size: {{ $size }}
+                adminUsername: {{ $spec.adminUsername }}
+                adminSshKey:
+                  - username: {{ $spec.adminUsername }}
+                    publicKey: {{ $env.adminSshPublicKey | quote }}
+                disablePasswordAuthentication: true
+                networkInterfaceIdsSelector:
+                  matchControllerRef: true
+                osDisk:
+                  caching: ReadWrite
+                  storageAccountType: {{ $env.diskType }}
+                  diskSizeGb: {{ $disk }}
+                sourceImageReference:
+                  publisher: {{ $image.publisher }}
+                  offer: {{ $image.offer }}
+                  sku: {{ $image.sku }}
+                  version: {{ $image.version | quote }}
+                identity:
+                  type: SystemAssigned
+                bootDiagnostics: {}
+                allowExtensionOperations: false
+                customDataSecretRef:
+                  name: {{ $name }}-first-boot
+                  key: customData
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: keyvault.azure.m.upbound.io/v1beta1
+            kind: Vault
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: key-vault
+                crossplane.io/external-name: {{ $vault }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                resourceGroupName: {{ $rg }}
+                location: {{ $loc }}
+                tenantId: {{ $env.tenantId }}
+                skuName: standard
+                softDeleteRetentionDays: 7
+                purgeProtectionEnabled: false
+                publicNetworkAccessEnabled: true
+                networkAcls:
+                  bypass: None
+                  defaultAction: Allow
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: keyvault.azure.m.upbound.io/v1beta1
+            kind: AccessPolicy
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: key-vault-reader
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                keyVaultIdSelector:
+                  matchControllerRef: true
+                tenantId: {{ $env.tenantId }}
+                objectId: {{ $env.secretReaderObjectId }}
+                secretPermissions: [Get, List]
+            {{- with dig "resources" "vm" "resource" "status" "atProvider" "identity" "principalId" "" .observed }}
+            ---
+            apiVersion: keyvault.azure.m.upbound.io/v1beta1
+            kind: AccessPolicy
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: key-vault-vm
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                keyVaultIdSelector:
+                  matchControllerRef: true
+                tenantId: {{ $env.tenantId }}
+                objectId: {{ . }}
+                secretPermissions: [Set]
+            {{- end }}
+            ---
+            apiVersion: devtestlab.azure.m.upbound.io/v1beta1
+            kind: GlobalVMShutdownSchedule
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: nightly-shutdown
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $pc }}
+              forProvider:
+                virtualMachineIdSelector:
+                  matchControllerRef: true
+                location: {{ $loc }}
+                enabled: true
+                dailyRecurrenceTime: {{ $env.shutdown.time | quote }}
+                timezone: {{ $env.shutdown.timezone | quote }}
+                notificationSettings:
+                  enabled: false
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: compute.idp.internal/v1alpha1
+            kind: AzureVirtualMachine
+            status:
+              resourceGroup: {{ $rg }}
+              vmName: {{ $vmName }}
+              keyVault: {{ $vault }}
+              {{- with dig "resources" "network-interface" "resource" "status" "atProvider" "privateIpAddress" "" .observed }}
+              privateIp: {{ . }}
+              {{- end }}
+    - step: ready
+      functionRef:
+        name: function-auto-ready

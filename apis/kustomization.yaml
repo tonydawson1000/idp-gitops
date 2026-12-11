@@ -5,3 +5,5 @@ kind: Kustomization
 resources:
   - compute/aws-virtual-machine/definition.yaml
   - compute/aws-virtual-machine/composition.yaml
+  - compute/azure-virtual-machine/definition.yaml
+  - compute/azure-virtual-machine/composition.yaml

@@ -11,5 +11,5 @@ metadata:
     argocd/aggregate-to-admin: "true"
 rules:
   - apiGroups: [compute.idp.internal]
-    resources: [awsvirtualmachines]
+    resources: [awsvirtualmachines, azurevirtualmachines]
     verbs: [create, update, patch, delete]
