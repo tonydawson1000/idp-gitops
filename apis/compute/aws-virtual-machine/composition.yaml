@@ -6,8 +6,9 @@
 #                    it, the shared VM instance profile (Session Manager + write its secret)
 #
 # On first boot the VM starts the Session Manager agent (in the image), installs the AWS CLI over HTTPS, creates the
-# admin user with a random password and writes it to its secret. Nothing listens to the network. A change to the
-# first-boot script replaces the VM (and the admin password).
+# admin user with a random password and writes it to its secret. Nothing listens to the network. The first-boot
+# script runs once: a change to it reaches new VMs only (the provider refuses to replace a running one; it updates the
+# stored user data, which the VM never re-runs). To give an existing VM the new script, delete and re-add its request.
 #
 # Sizes, images, disk limits, the VPC, subnets, instance profile and secret prefix come from the idp-aws-vm
 # EnvironmentConfig, which make gitops-up builds from idp-rosa's config/<env>/aws-vm.yaml and read-only lookups. The
@@ -206,8 +207,6 @@ spec:
                 volumeTags: {{ $tags | toJson }}
                 tags: {{ merge (dict "Name" (printf "idp-vm-%s-%s" $ns $name)) $tags | toJson }}
                 userData: {{ $userData | toJson }}
-                # First boot runs once: a changed script only takes effect on a new VM.
-                userDataReplaceOnChange: true
             ---
             apiVersion: compute.idp.internal/v1alpha1
             kind: AWSVirtualMachine
