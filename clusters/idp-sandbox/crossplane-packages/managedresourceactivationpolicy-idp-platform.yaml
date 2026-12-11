@@ -24,5 +24,15 @@ spec:
     - securitygroups.ec2.aws.m.upbound.io
     - securitygroupegressrules.ec2.aws.m.upbound.io
     - secrets.secretsmanager.aws.m.upbound.io
+    # Azure VM golden path (ADR-0027 in idp-rosa)
+    - linuxvirtualmachines.compute.azure.m.upbound.io
+    - virtualnetworks.network.azure.m.upbound.io
+    - subnets.network.azure.m.upbound.io
+    - securitygroups.network.azure.m.upbound.io
+    - subnetnetworksecuritygroupassociations.network.azure.m.upbound.io
+    - networkinterfaces.network.azure.m.upbound.io
+    - vaults.keyvault.azure.m.upbound.io
+    - accesspolicies.keyvault.azure.m.upbound.io
+    - globalvmshutdownschedules.devtestlab.azure.m.upbound.io
     # Azure (resource group golden path; smoke test)
     - resourcegroups.azure.m.upbound.io

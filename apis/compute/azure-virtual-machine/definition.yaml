@@ -1,0 +1,88 @@
+# The Azure virtual machine golden path (ADR-0027 in idp-rosa): a request for one small Linux VM, the same fields as
+# the AWS one. Namespaced: a request lives in its team's namespace (idp-requests for now) and deletes everything it made
+# (in the platform's VM resource group) when it is deleted.
+# Sizes, images and disk limits come from idp-rosa's config/<env>/azure-vm.yaml through the idp-azure-vm
+# EnvironmentConfig; the template refuses anything that isn't there (so does Azure Policy).
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: azurevirtualmachines.compute.idp.internal
+spec:
+  scope: Namespaced
+  group: compute.idp.internal
+  names:
+    kind: AzureVirtualMachine
+    plural: azurevirtualmachines
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: SIZE
+          type: string
+          jsonPath: .spec.size
+        - name: TTL
+          type: string
+          jsonPath: .spec.ttl
+        - name: VM
+          type: string
+          jsonPath: .status.vmName
+        - name: READY
+          type: string
+          jsonPath: .status.conditions[?(@.type=='Ready')].status
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [size, diskGb, ttl, team]
+              properties:
+                size:
+                  description: Named size (small, medium), as listed in the platform's configuration.
+                  type: string
+                  pattern: "^[a-z]{1,16}$"
+                diskGb:
+                  description: Root disk size in GiB, within the platform's limits. Fixed once the VM exists.
+                  type: integer
+                  minimum: 30
+                  maximum: 1024
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: diskGb can't change once the VM exists; delete and request it again.
+                image:
+                  description: Image key, as listed in the platform's configuration.
+                  type: string
+                  default: almalinux-10
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                adminUsername:
+                  description: Local admin user created on first boot. Its password is written to the VM's secret.
+                  type: string
+                  default: idpadmin
+                  pattern: "^[a-z_][a-z0-9_-]{0,30}$"
+                  x-kubernetes-validations:
+                    - rule: "!(self in ['root', 'bin', 'daemon', 'adm', 'nobody', 'azureuser', 'almalinux'])"
+                      message: adminUsername can't be a system or image account.
+                    - rule: self == oldSelf
+                      message: adminUsername can't change once the VM exists.
+                ttl:
+                  description: Date (YYYY-MM-DD) after which the VM should be deleted. Reported by make cost-check.
+                  type: string
+                  pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                team:
+                  description: Owning team, for tags and cost.
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 20
+            status:
+              type: object
+              properties:
+                resourceGroup:
+                  type: string
+                vmName:
+                  type: string
+                privateIp:
+                  type: string
+                keyVault:
+                  description: Key Vault holding the admin user name and password (secret "admin").
+                  type: string
