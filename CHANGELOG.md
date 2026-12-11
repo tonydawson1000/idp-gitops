@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(clusters):** request a demo aws virtual machine
 - **fix(bootstrap):** name the golden-path request kind in the requests controller role
 - **feat(apis):** add the aws virtual machine golden path api and its providers
 - **fix(clusters):** let crossplane manage the demo bucket and resource group
