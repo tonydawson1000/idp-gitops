@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(apis):** keep existing vms when the first-boot script changes
 - **fix(apis):** install the aws cli over https only on first boot and replace the vm when it changes
 - **feat(clusters):** request a demo aws virtual machine
 - **fix(bootstrap):** name the golden-path request kind in the requests controller role
