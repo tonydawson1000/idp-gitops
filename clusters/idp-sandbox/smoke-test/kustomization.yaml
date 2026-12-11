@@ -9,3 +9,5 @@ resources:
   - bucket.yaml
   - bucket-settings.yaml
   - resource-group.yaml
+  - demo-bucket.yaml
+  - demo-resource-group.yaml

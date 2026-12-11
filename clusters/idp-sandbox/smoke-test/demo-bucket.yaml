@@ -1,0 +1,25 @@
+apiVersion: s3.aws.m.upbound.io/v1beta1
+kind: Bucket
+metadata:
+  name: demo-01
+  annotations:
+    crossplane.io/external-name: mlz-idp-sandbox-demo-01
+spec:
+  managementPolicies: [""]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  forProvider:
+    region: eu-west-2
+    forceDestroy: false
+    tags:
+      project: idp-rosa
+      owner: platform-engineering
+      cost-center: idp-poc
+      managed-by: crossplane
+      env: sandbox
+      ttl: "2027-01-09"
+      idp:managed-by: crossplane
+      idp:env: sandbox
+      idp:team: platform
+      idp:request: demo-01
