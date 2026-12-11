@@ -5,4 +5,9 @@ resources:
   - provider-family-aws.yaml
   - provider-aws-s3.yaml
   - provider-family-azure.yaml
+  - provider-aws-ec2.yaml
+  - provider-aws-secretsmanager.yaml
+  - function-go-templating.yaml
+  - function-environment-configs.yaml
+  - function-auto-ready.yaml
   - managedresourceactivationpolicy-idp-platform.yaml

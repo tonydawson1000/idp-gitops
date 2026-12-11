@@ -19,5 +19,10 @@ spec:
     - bucketversionings.s3.aws.m.upbound.io
     - bucketlifecycleconfigurations.s3.aws.m.upbound.io
     - bucketpolicies.s3.aws.m.upbound.io
+    # AWS VM golden path (ADR-0026 in idp-rosa)
+    - instances.ec2.aws.m.upbound.io
+    - securitygroups.ec2.aws.m.upbound.io
+    - securitygroupegressrules.ec2.aws.m.upbound.io
+    - secrets.secretsmanager.aws.m.upbound.io
     # Azure (resource group golden path; smoke test)
     - resourcegroups.azure.m.upbound.io

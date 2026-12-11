@@ -1,0 +1,36 @@
+# provider-aws-ec2, part of the AWS VM golden path (ADR-0026 in idp-rosa). It gets its own IAM role, scoped to
+# the golden-path VMs and their security groups. As for the S3 provider: the service account name is fixed because the role
+# (stack 36-aws-vm in idp-rosa) trusts it exactly, the audience is STS's, and make gitops-up fills in the placeholder,
+# checks the role and never prints it.
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-aws-ec2
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: crossplane-provider-aws-ec2
+      annotations:
+        eks.amazonaws.com/role-arn: "${EC2_PROVIDER_ROLE_ARN}"
+        eks.amazonaws.com/audience: sts.amazonaws.com
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+          containers:
+            - name: package-runtime
+              securityContext:
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 768Mi

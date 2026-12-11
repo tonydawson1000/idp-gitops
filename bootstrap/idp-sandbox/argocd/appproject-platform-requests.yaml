@@ -1,0 +1,21 @@
+# Golden-path requests kept in this repository for now (ADR-0026 in idp-rosa): only the platform's own API group, in
+# idp-requests only. Never raw managed resources: a request goes through its API's template, which applies the
+# platform's defaults and guardrails. Team repositories get their own projects later.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-requests
+  namespace: openshift-gitops
+spec:
+  description: Golden-path requests (compute.idp.internal), idp-requests only (ADR-0026 in idp-rosa)
+  sourceRepos:
+    - https://github.com/tonydawson1000/idp-gitops.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: idp-requests
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: compute.idp.internal
+      kind: "*"

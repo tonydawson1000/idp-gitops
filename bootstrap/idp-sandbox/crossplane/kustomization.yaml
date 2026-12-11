@@ -1,6 +1,7 @@
 # Phase 3 of the bootstrap, applied as soon as Crossplane's DeploymentRuntimeConfig kind exists: how Crossplane runs
 # each package (ADR-0023 in idp-rosa). The bootstrap owns these, not Argo CD, because the S3 provider's carries the
-# AWS role. Git holds a placeholder, ${PROVIDER_ROLE_ARN}; make gitops-up fills it in from the account it is logged
+# AWS role. Git holds placeholders, ${PROVIDER_ROLE_ARN} (and, for the VM golden path, ${EC2_PROVIDER_ROLE_ARN} and
+# ${SECRETS_PROVIDER_ROLE_ARN}); make gitops-up fills them in from the account it is logged
 # in to and the role name in idp-rosa's config, checks the role exists, and never prints it.
 # The Azure provider's runtime configuration carries no ID: its service account and Azure token only (ADR-0025).
 #
@@ -13,3 +14,8 @@ resources:
   - deploymentruntimeconfig-provider-family-aws.yaml
   - deploymentruntimeconfig-function-patch-and-transform.yaml
   - deploymentruntimeconfig-provider-family-azure.yaml
+  - deploymentruntimeconfig-provider-aws-ec2.yaml
+  - deploymentruntimeconfig-provider-aws-secretsmanager.yaml
+  - deploymentruntimeconfig-function-go-templating.yaml
+  - deploymentruntimeconfig-function-environment-configs.yaml
+  - deploymentruntimeconfig-function-auto-ready.yaml

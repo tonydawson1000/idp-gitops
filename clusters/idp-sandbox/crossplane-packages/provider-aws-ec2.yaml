@@ -1,0 +1,13 @@
+# provider-aws-ec2 v2.10.0, pinned by digest: the AWS VM golden path's instances and security groups (ADR-0026 in
+# idp-rosa). Its runtime configuration (applied by the bootstrap) carries its own IAM role. Prune and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-aws-ec2
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-ec2@sha256:994589dc5a76ecc46141dfea8ddd7aa4dfccdfb66ce66b282e9e934f7c91bae9
+  skipDependencyResolution: true
+  runtimeConfigRef:
+    name: provider-aws-ec2

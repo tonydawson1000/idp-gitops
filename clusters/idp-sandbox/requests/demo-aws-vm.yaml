@@ -1,0 +1,13 @@
+# Demo request for the AWS VM golden path (ADR-0026 in idp-rosa). To create it, add this file to kustomization.yaml
+# in this folder; to delete the VM, its security group and its admin secret, remove it again. Set ttl to tomorrow.
+apiVersion: compute.idp.internal/v1alpha1
+kind: AWSVirtualMachine
+metadata:
+  name: demo-01
+spec:
+  size: small
+  diskGb: 10
+  image: almalinux-10
+  adminUsername: idpadmin
+  ttl: "2026-12-12"
+  team: platform

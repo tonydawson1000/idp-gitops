@@ -1,0 +1,12 @@
+# function-auto-ready v0.7.5, pinned by digest: a golden-path request is Ready when everything it made is. Prune and
+# Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-auto-ready
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/function-auto-ready@sha256:28feeeb3309b63657bb37b1de32956ebf963f44d3bc71a0ce7d042b4a127ec6b
+  runtimeConfigRef:
+    name: function-auto-ready

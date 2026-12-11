@@ -1,0 +1,12 @@
+# function-go-templating v0.13.3, pinned by digest: renders the golden-path API templates in apis/. Prune and Delete
+# off.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-go-templating
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/function-go-templating@sha256:583ec9f23a14bc4834e4dd4db9ea97fbe92b44828c30f7c79ed6443bca06008b
+  runtimeConfigRef:
+    name: function-go-templating

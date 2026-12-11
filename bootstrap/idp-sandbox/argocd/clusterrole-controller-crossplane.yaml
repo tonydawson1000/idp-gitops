@@ -48,6 +48,11 @@ rules:
   - apiGroups: [aws.m.upbound.io]
     resources: [clusterproviderconfigs]
     verbs: [create, update, patch, delete]
+  # Golden-path APIs (the crossplane-apis application, apis/): definitions and their templates. Crossplane, not Argo
+  # CD, turns a definition into a CRD and its RBAC.
+  - apiGroups: [apiextensions.crossplane.io]
+    resources: [compositeresourcedefinitions, compositions]
+    verbs: [create, update, patch, delete]
   # Which managed resource kinds are switched on (managedresourceactivationpolicy-idp-platform.yaml).
   - apiGroups: [apiextensions.crossplane.io]
     resources: [managedresourceactivationpolicies]

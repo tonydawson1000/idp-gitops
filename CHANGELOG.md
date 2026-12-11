@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(apis):** add the aws virtual machine golden path api and its providers
 - **fix(clusters):** let crossplane manage the demo bucket and resource group
 - **feat(clusters):** add a demo bucket and azure resource group
 - **feat(clusters):** switch on managed resource kinds from a git-managed activation policy
