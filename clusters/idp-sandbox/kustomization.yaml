@@ -9,3 +9,5 @@ resources:
   - apps/crossplane-packages.yaml
   - apps/crossplane-config.yaml
   - apps/smoke-test.yaml
+  - apps/crossplane-apis.yaml
+  - apps/requests.yaml

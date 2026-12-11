@@ -1,0 +1,210 @@
+# What an AWSVirtualMachine request becomes (ADR-0026 in idp-rosa):
+#
+#   security group   in the sandbox VPC; no inbound rules; outbound HTTPS only
+#   admin secret     Secrets Manager, created empty; deleted with no recovery window
+#   instance         private subnet, no public IP, IMDSv2, standard CPU credits, encrypted gp3 root disk deleted with
+#                    it, the shared VM instance profile (Session Manager + write its secret)
+#
+# On first boot the VM installs the Session Manager agent and the AWS CLI, creates the admin user with a random
+# password and writes it to its secret. Nothing listens to the network.
+#
+# Sizes, images, disk limits, the VPC, subnets, instance profile and secret prefix come from the idp-aws-vm
+# EnvironmentConfig, which make gitops-up builds from idp-rosa's config/<env>/aws-vm.yaml and read-only lookups. The
+# providers' IAM roles (stack 36-aws-vm in idp-rosa) refuse anything outside that config, whatever this template says.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: awsvirtualmachines.compute.idp.internal
+spec:
+  compositeTypeRef:
+    apiVersion: compute.idp.internal/v1alpha1
+    kind: AWSVirtualMachine
+  mode: Pipeline
+  pipeline:
+    - step: platform-settings
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: idp-aws-vm
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $xr := .observed.composite.resource }}
+            {{- $env := index .context "apiextensions.crossplane.io/environment" }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $name := $xr.metadata.name }}
+            {{- $spec := $xr.spec }}
+            {{- $type := index $env.sizes $spec.size }}
+            {{- if not $type }}
+            {{- fail (printf "size %q isn't offered; choose one of: %s" $spec.size (keys $env.sizes | sortAlpha | join ", ")) }}
+            {{- end }}
+            {{- $ami := index $env.images $spec.image }}
+            {{- if not $ami }}
+            {{- fail (printf "image %q isn't offered; choose one of: %s" $spec.image (keys $env.images | sortAlpha | join ", ")) }}
+            {{- end }}
+            {{- $disk := int $spec.diskGb }}
+            {{- if or (lt $disk (int $env.diskGb.min)) (gt $disk (int $env.diskGb.max)) }}
+            {{- fail (printf "diskGb must be between %v and %v" $env.diskGb.min $env.diskGb.max) }}
+            {{- end }}
+            {{- $secret := printf "%s/%s/%s/admin" $env.secretPrefix $ns $name }}
+            {{- $tags := dict
+                  "project" "idp-rosa"
+                  "owner" "platform-engineering"
+                  "cost-center" "idp-poc"
+                  "managed-by" "crossplane"
+                  "env" $env.env
+                  "ttl" $spec.ttl
+                  "idp:managed-by" "crossplane"
+                  "idp:env" $env.env
+                  "idp:team" $spec.team
+                  "idp:request" (printf "%s.%s" $ns $name) }}
+            {{- $userData := `#!/bin/bash
+            # First boot of an AWS golden-path VM (ADR-0026 in idp-rosa). Never prints or logs the password.
+            set -euo pipefail
+            exec >>/var/log/idp-first-boot.log 2>&1
+            ADMIN='__ADMIN__'
+            SECRET='__SECRET__'
+            REGION='__REGION__'
+            echo "$(date -Is) first boot: start"
+            dnf -y -q install unzip
+            dnf -y -q install "https://s3.${REGION}.amazonaws.com/amazon-ssm-${REGION}/latest/linux_arm64/amazon-ssm-agent.rpm"
+            systemctl enable --now amazon-ssm-agent
+            curl -sSfL -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip
+            unzip -q -o /tmp/awscliv2.zip -d /tmp
+            /tmp/aws/install --update
+            rm -rf /tmp/aws /tmp/awscliv2.zip
+            id "$ADMIN" >/dev/null 2>&1 || useradd -m -G wheel "$ADMIN"
+            umask 077
+            PW="$(openssl rand -base64 18)"
+            printf '%s:%s\n' "$ADMIN" "$PW" | chpasswd
+            SECRET_JSON="$(printf '{"username":"%s","password":"%s"}' "$ADMIN" "$PW")"
+            unset PW
+            # The secret may be created after the VM: keep trying for ten minutes.
+            for _ in $(seq 1 60); do
+              if printf '%s' "$SECRET_JSON" | /usr/local/bin/aws secretsmanager put-secret-value --region "$REGION" \
+                --secret-id "$SECRET" --secret-string file:///dev/stdin >/dev/null; then
+                unset SECRET_JSON
+                echo "$(date -Is) first boot: admin password stored in $SECRET"
+                exit 0
+              fi
+              sleep 10
+            done
+            unset SECRET_JSON
+            passwd -l "$ADMIN"
+            echo "$(date -Is) first boot: couldn't store the admin password, so the account is locked"
+            exit 1
+            ` }}
+            {{- $userData = $userData | replace "__ADMIN__" $spec.adminUsername | replace "__SECRET__" $secret | replace "__REGION__" $env.region }}
+            ---
+            apiVersion: ec2.aws.m.upbound.io/v1beta1
+            kind: SecurityGroup
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: security-group
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $env.region }}
+                vpcId: {{ $env.vpcId }}
+                name: idp-vm-{{ $ns }}-{{ $name }}
+                description: Golden-path VM {{ $ns }}/{{ $name }}; no inbound, outbound HTTPS only
+                tags: {{ merge (dict "Name" (printf "idp-vm-%s-%s" $ns $name)) $tags | toJson }}
+            ---
+            apiVersion: ec2.aws.m.upbound.io/v1beta1
+            kind: SecurityGroupEgressRule
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: egress-https
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $env.region }}
+                securityGroupIdSelector:
+                  matchControllerRef: true
+                description: HTTPS out (Session Manager, AWS APIs, packages)
+                ipProtocol: tcp
+                fromPort: 443
+                toPort: 443
+                cidrIpv4: 0.0.0.0/0
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: secretsmanager.aws.m.upbound.io/v1beta1
+            kind: Secret
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: admin-secret
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $env.region }}
+                name: {{ $secret }}
+                description: Admin user of golden-path VM {{ $ns }}/{{ $name }}, written by the VM on first boot
+                recoveryWindowInDays: 0
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: ec2.aws.m.upbound.io/v1beta1
+            kind: Instance
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: instance
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $env.region }}
+                ami: {{ $ami }}
+                instanceType: {{ $type }}
+                subnetId: {{ index $env.subnetIds 0 }}
+                vpcSecurityGroupIdSelector:
+                  matchControllerRef: true
+                iamInstanceProfile: {{ $env.instanceProfile }}
+                associatePublicIpAddress: false
+                monitoring: false
+                creditSpecification:
+                  cpuCredits: standard
+                metadataOptions:
+                  httpEndpoint: enabled
+                  httpTokens: required
+                  httpPutResponseHopLimit: 1
+                  instanceMetadataTags: disabled
+                rootBlockDevice:
+                  volumeType: gp3
+                  volumeSize: {{ $disk }}
+                  encrypted: true
+                  deleteOnTermination: true
+                volumeTags: {{ $tags | toJson }}
+                tags: {{ merge (dict "Name" (printf "idp-vm-%s-%s" $ns $name)) $tags | toJson }}
+                userData: {{ $userData | toJson }}
+            ---
+            apiVersion: compute.idp.internal/v1alpha1
+            kind: AWSVirtualMachine
+            status:
+              adminSecret: {{ $secret }}
+              {{- with dig "resources" "instance" "resource" "status" "atProvider" "id" "" .observed }}
+              instanceId: {{ . }}
+              {{- end }}
+              {{- with dig "resources" "instance" "resource" "status" "atProvider" "privateIp" "" .observed }}
+              privateIp: {{ . }}
+              {{- end }}
+    - step: ready
+      functionRef:
+        name: function-auto-ready

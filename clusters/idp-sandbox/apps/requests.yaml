@@ -1,0 +1,28 @@
+# Wave 3: golden-path requests kept in this repository (ADR-0026 in idp-rosa), in idp-requests. Deleting a request's
+# file deletes what it made. No resources-finalizer (ADR-0020): deleting this Application leaves the requests.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: requests
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform-requests
+  source:
+    repoURL: https://github.com/tonydawson1000/idp-gitops.git
+    targetRevision: main
+    path: clusters/idp-sandbox/requests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: idp-requests
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

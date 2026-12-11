@@ -1,0 +1,7 @@
+# Golden-path requests (ADR-0026 in idp-rosa). One file per request; add it here. Removing a file (and its line)
+# deletes everything the request made, in the cloud too.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: idp-requests
+resources:
+  - namespace.yaml

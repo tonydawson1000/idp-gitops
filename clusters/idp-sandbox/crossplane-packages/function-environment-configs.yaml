@@ -1,0 +1,12 @@
+# function-environment-configs v0.9.3, pinned by digest: gives a composition the platform's EnvironmentConfigs, which
+# make gitops-up applies from idp-rosa's config (for example idp-aws-vm). Prune and Delete off.
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-environment-configs
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/function-environment-configs@sha256:f293b6fd36115c1c5fa372e732998efd7dac8126b8917d4f67c639689770c6c2
+  runtimeConfigRef:
+    name: function-environment-configs

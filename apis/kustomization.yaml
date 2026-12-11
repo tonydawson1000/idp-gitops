@@ -1,0 +1,7 @@
+# The golden-path APIs the crossplane-apis application syncs (ADR-0026 in idp-rosa). One folder per API: its
+# definition (the request's shape) and composition (what a request becomes). Add new APIs here.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - compute/aws-virtual-machine/definition.yaml
+  - compute/aws-virtual-machine/composition.yaml
