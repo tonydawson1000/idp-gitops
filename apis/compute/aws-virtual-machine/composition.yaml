@@ -5,8 +5,9 @@
 #   instance         private subnet, no public IP, IMDSv2, standard CPU credits, encrypted gp3 root disk deleted with
 #                    it, the shared VM instance profile (Session Manager + write its secret)
 #
-# On first boot the VM installs the Session Manager agent and the AWS CLI, creates the admin user with a random
-# password and writes it to its secret. Nothing listens to the network.
+# On first boot the VM starts the Session Manager agent (in the image), installs the AWS CLI over HTTPS, creates the
+# admin user with a random password and writes it to its secret. Nothing listens to the network. A change to the
+# first-boot script replaces the VM (and the admin password).
 #
 # Sizes, images, disk limits, the VPC, subnets, instance profile and secret prefix come from the idp-aws-vm
 # EnvironmentConfig, which make gitops-up builds from idp-rosa's config/<env>/aws-vm.yaml and read-only lookups. The
@@ -78,11 +79,22 @@ spec:
             SECRET='__SECRET__'
             REGION='__REGION__'
             echo "$(date -Is) first boot: start"
-            dnf -y -q install unzip
-            dnf -y -q install "https://s3.${REGION}.amazonaws.com/amazon-ssm-${REGION}/latest/linux_arm64/amazon-ssm-agent.rpm"
+            # Outbound is HTTPS only, so no dnf: the image's package mirrors are plain HTTP.
+            # Session Manager agent: in the AlmaLinux image; if not, the RPM from AWS over HTTPS.
+            if ! rpm -q amazon-ssm-agent >/dev/null 2>&1; then
+              curl -sSfL --retry 5 -o /tmp/ssm.rpm "https://s3.${REGION}.amazonaws.com/amazon-ssm-${REGION}/latest/linux_arm64/amazon-ssm-agent.rpm"
+              rpm -i /tmp/ssm.rpm
+              rm -f /tmp/ssm.rpm
+            fi
             systemctl enable --now amazon-ssm-agent
-            curl -sSfL -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip
-            unzip -q -o /tmp/awscliv2.zip -d /tmp
+            # AWS CLI v2 from AWS over HTTPS, unpacked with the image's Python (no unzip), keeping file modes.
+            curl -sSfL --retry 5 -o /tmp/awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-aarch64.zip
+            python3 -c 'import sys, zipfile, os
+            z = zipfile.ZipFile(sys.argv[1])
+            for i in z.infolist():
+                p = z.extract(i, sys.argv[2])
+                m = i.external_attr >> 16
+                if m: os.chmod(p, m & 0o777)' /tmp/awscliv2.zip /tmp
             /tmp/aws/install --update
             rm -rf /tmp/aws /tmp/awscliv2.zip
             id "$ADMIN" >/dev/null 2>&1 || useradd -m -G wheel "$ADMIN"
@@ -194,6 +206,8 @@ spec:
                 volumeTags: {{ $tags | toJson }}
                 tags: {{ merge (dict "Name" (printf "idp-vm-%s-%s" $ns $name)) $tags | toJson }}
                 userData: {{ $userData | toJson }}
+                # First boot runs once: a changed script only takes effect on a new VM.
+                userDataReplaceOnChange: true
             ---
             apiVersion: compute.idp.internal/v1alpha1
             kind: AWSVirtualMachine
