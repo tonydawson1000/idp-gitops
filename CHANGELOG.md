@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **chore(clusters)!:** remove the demo aws virtual machine request
 - **feat(clusters):** request a demo azure virtual machine
 - **feat(apis):** add the azure virtual machine golden path api and its providers
 - **fix(apis):** keep existing vms when the first-boot script changes
