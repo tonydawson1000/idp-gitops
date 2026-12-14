@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(apis)!:** name azure vm resources from the request so a rebuild adopts them
 - **chore(clusters)!:** remove the demo azure virtual machine request
 - **chore(clusters)!:** remove the demo aws virtual machine request
 - **feat(clusters):** request a demo azure virtual machine

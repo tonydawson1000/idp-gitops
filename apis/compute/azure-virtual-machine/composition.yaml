@@ -1,5 +1,7 @@
 # What an AzureVirtualMachine request becomes (ADR-0027 in idp-rosa), all in the platform's VM resource group (made by
-# idp-rosa's stack 37; the VM providers' role is assigned on that group only), every name ending in <name>-<id>:
+# idp-rosa's stack 37; the VM providers' role is assigned on that group only), every name ending in <name>-<id>, where
+# <id> comes from the request's namespace and name only. The names are the same on every cluster, so after a rebuild
+# Crossplane adopts the VM it made before instead of making a second one (ADR-0019 in idp-rosa):
 #
 #   network            its own virtual network and subnet: no default outbound access, a Key Vault service endpoint;
 #                      a network security group with no inbound rules and outbound HTTPS to Azure Key Vault only
@@ -62,10 +64,13 @@ spec:
             {{- fail (printf "diskGb must be between %v and %v" $env.diskGb.min $env.diskGb.max) }}
             {{- end }}
             {{- $rg := $env.resourceGroup }}
-            {{- /* Unique in the shared group whichever namespace the request is in: the name plus 6 hex of its uid. */}}
-            {{- $id := printf "%s-%s" $name (sha1sum $xr.metadata.uid | trunc 6) }}
+            {{- /* Unique in the shared group whichever namespace the request is in, and the same on every cluster so a
+                   rebuild adopts what exists (ADR-0019): the name plus 6 hex of "<namespace>/<name>". Never use the
+                   uid: it changes with each new request object, so a rebuilt cluster would make a second VM. */}}
+            {{- $hash := sha1sum (printf "%s/%s" $ns $name) }}
+            {{- $id := printf "%s-%s" $name ($hash | trunc 6) }}
             {{- $vmName := printf "vm-%s" $id }}
-            {{- $vault := printf "idpvm%s" (sha1sum $xr.metadata.uid | trunc 16) }}
+            {{- $vault := printf "idpvm%s" ($hash | trunc 16) }}
             {{- $loc := $env.location }}
             {{- $pc := $env.providerConfig }}
             {{- $tags := dict
