@@ -5,4 +5,3 @@ kind: Kustomization
 namespace: idp-requests
 resources:
   - namespace.yaml
-  - demo-aws-vm.yaml
