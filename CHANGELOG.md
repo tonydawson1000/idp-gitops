@@ -5,7 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
-- **feat(clusters):** request the monday azure vm for the overnight adoption test
+- **feat(clusters):** request the monday aws vm for the overnight adoption test
 - **fix(apis)!:** name azure vm resources from the request so a rebuild adopts them
 - **chore(clusters)!:** remove the demo azure virtual machine request
 - **chore(clusters)!:** remove the demo aws virtual machine request
