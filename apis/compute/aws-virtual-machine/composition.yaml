@@ -17,7 +17,7 @@
 # After a cluster rebuild (ADR-0028 in idp-rosa): AWS gives these resources IDs at creation, and a new cluster has no
 # record of them. gitops-up looks them up by tag (idp:cluster among them) and puts them in the EnvironmentConfig's
 # adopt map, keyed "<namespace>.<name>". Each resource's external name is the first of: the one Crossplane already
-# has; nothing while a create is pending; the adopt map's ID; nothing (create). A request gitops-up marks blocked
+# has; nothing while a create is in flight (not one that already failed); the adopt map's ID; nothing (create). A request gitops-up marks blocked
 # (partial or duplicated resources found) fails here, unless this cluster already manages some of its resources.
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
@@ -88,7 +88,12 @@ spec:
             {{- if $seen }}
             {{- $_ := set $ext $res $seen }}
             {{- $managed = true }}
-            {{- else if get $ann "crossplane.io/external-create-pending" }}
+            {{- else if and (get $ann "crossplane.io/external-create-pending")
+                  (gt (get $ann "crossplane.io/external-create-pending") (get $ann "crossplane.io/external-create-failed"))
+                  (gt (get $ann "crossplane.io/external-create-pending") (get $ann "crossplane.io/external-create-succeeded")) }}
+            {{- /* A create in flight: pending is newer than its last result (Crossplane's own rule; the RFC 3339
+                   times compare as text). A pending left behind by a failed create doesn't count, or a request
+                   whose create once failed on a name clash could never be adopted. */}}
             {{- $managed = true }}
             {{- else if get $adopt $key }}
             {{- $_ := set $ext $res (get $adopt $key) }}
