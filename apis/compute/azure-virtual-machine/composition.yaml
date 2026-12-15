@@ -13,8 +13,8 @@
 # random password for the admin user and writes it to its vault (secret "admin"), using only Python's standard library
 # (it can reach nothing but its vault, so nothing is installed). The script runs once: a change reaches new VMs only.
 #
-# The resource group, sizes, images, disk, network, shutdown, the tenant and the reader come from the idp-azure-vm EnvironmentConfig, which
-# make gitops-up builds from idp-rosa's config/<env>/azure-vm.yaml. Azure Policy on the group (stack 37-azure-vm)
+# The resource group, sizes, images, disk, network, shutdown, the tenant, the subscription and the reader come from the
+# idp-azure-vm EnvironmentConfig, which make gitops-up builds from idp-rosa's config/<env>/azure-vm.yaml. Azure Policy on the group (stack 37-azure-vm)
 # refuses anything outside that config, whatever this template says.
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
@@ -73,6 +73,13 @@ spec:
             {{- $vault := printf "idpvm%s" ($hash | trunc 16) }}
             {{- $loc := $env.location }}
             {{- $pc := $env.providerConfig }}
+            {{- /* Parts named after their parent (the subnet's security group link, the VM's shutdown schedule) have
+                   no name of their own: their external name is the full Azure ID, which needs the subscription. Without
+                   it they are created, not adopted, so a rebuild fails on them with "already exists". */}}
+            {{- $rgId := "" }}
+            {{- with $env.subscriptionId }}
+            {{- $rgId = printf "/subscriptions/%s/resourceGroups/%s" . $rg }}
+            {{- end }}
             {{- $tags := dict
                   "idp:vm" $id
                   "project" "idp-rosa"
@@ -209,6 +216,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: subnet-security-group
+                {{- with $rgId }}
+                crossplane.io/external-name: {{ printf "%s/providers/Microsoft.Network/virtualNetworks/vnet-%s/subnets/vms" . $id }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig
@@ -350,6 +360,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: nightly-shutdown
+                {{- with $rgId }}
+                crossplane.io/external-name: {{ printf "%s/providers/Microsoft.DevTestLab/schedules/shutdown-computevm-%s" . $vmName }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig

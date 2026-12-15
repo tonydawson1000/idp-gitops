@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(apis):** adopt the azure vm subnet link and shutdown schedule after a rebuild
 - **feat(clusters):** request the monday azure vm for the overnight adoption test
 - **feat(clusters):** request the monday aws vm for the overnight adoption test
 - **fix(apis)!:** name azure vm resources from the request so a rebuild adopts them
