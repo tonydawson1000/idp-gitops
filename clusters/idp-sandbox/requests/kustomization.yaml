@@ -7,3 +7,4 @@ resources:
   - namespace.yaml
   - monday-aws-vm.yaml
   - monday-azure-vm.yaml
+  - tuesday-azure-vm.yaml
