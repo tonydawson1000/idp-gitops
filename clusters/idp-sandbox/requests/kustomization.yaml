@@ -8,3 +8,4 @@ resources:
   - monday-aws-vm.yaml
   - tuesday-aws-vm.yaml
   - monday-azure-vm.yaml
+  - tuesday-azure-vm.yaml
