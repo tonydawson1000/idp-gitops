@@ -13,6 +13,12 @@
 # Sizes, images, disk limits, the VPC, subnets, instance profile and secret prefix come from the idp-aws-vm
 # EnvironmentConfig, which make gitops-up builds from idp-rosa's config/<env>/aws-vm.yaml and read-only lookups. The
 # providers' IAM roles (stack 36-aws-vm in idp-rosa) refuse anything outside that config, whatever this template says.
+#
+# After a cluster rebuild (ADR-0028 in idp-rosa): AWS gives these resources IDs at creation, and a new cluster has no
+# record of them. gitops-up looks them up by tag (idp:cluster among them) and puts them in the EnvironmentConfig's
+# adopt map, keyed "<namespace>.<name>". Each resource's external name is the first of: the one Crossplane already
+# has; nothing while a create is pending; the adopt map's ID; nothing (create). A request gitops-up marks blocked
+# (partial or duplicated resources found) fails here, unless this cluster already manages some of its resources.
 apiVersion: apiextensions.crossplane.io/v1
 kind: Composition
 metadata:
@@ -61,6 +67,46 @@ spec:
             {{- fail (printf "diskGb must be between %v and %v" $env.diskGb.min $env.diskGb.max) }}
             {{- end }}
             {{- $secret := printf "%s/%s/%s/admin" $env.secretPrefix $ns $name }}
+            {{- if not $env.cluster }}
+            {{- fail "the idp-aws-vm settings have no cluster name: run make gitops-up in idp-rosa (ADR-0028)" }}
+            {{- end }}
+            {{- if not (hasKey $env "adopt") }}
+            {{- fail "the idp-aws-vm settings have no adoption map: run make gitops-up in idp-rosa (ADR-0028)" }}
+            {{- end }}
+            {{- $adopt := dict }}
+            {{- with index $env.adopt (printf "%s.%s" $ns $name) }}
+            {{- $adopt = . }}
+            {{- end }}
+            {{- /* External names (ADR-0028). What Crossplane already recorded always wins: Crossplane applies these
+                   resources server-side, so sending a different value would overwrite a real ID, and no longer
+                   sending one would remove it. */}}
+            {{- $ext := dict }}
+            {{- $managed := false }}
+            {{- range $res, $key := dict "security-group" "securityGroup" "egress-https" "egressRule" "admin-secret" "secret" "instance" "instance" }}
+            {{- $ann := dig "resources" $res "resource" "metadata" "annotations" (dict) $.observed }}
+            {{- $seen := get $ann "crossplane.io/external-name" }}
+            {{- if $seen }}
+            {{- $_ := set $ext $res $seen }}
+            {{- $managed = true }}
+            {{- else if get $ann "crossplane.io/external-create-pending" }}
+            {{- $managed = true }}
+            {{- else if get $adopt $key }}
+            {{- $_ := set $ext $res (get $adopt $key) }}
+            {{- end }}
+            {{- end }}
+            {{- /* The instance's subnet: the one it already has, else the adopted VM's, else the first private
+                   subnet. Never re-pick it: the subnet list's order isn't fixed, and a new subnet replaces the VM. */}}
+            {{- $subnet := index $env.subnetIds 0 }}
+            {{- with dig "resources" "instance" "resource" "spec" "forProvider" "subnetId" "" $.observed }}
+            {{- $subnet = . }}
+            {{- else }}
+            {{- with get $adopt "subnet" }}
+            {{- $subnet = . }}
+            {{- end }}
+            {{- end }}
+            {{- if and $adopt.blocked (not $managed) }}
+            {{- fail (printf "not adopted after the cluster rebuild: %s. Nothing is created until a platform engineer sorts it out (idp-rosa docs/runbooks/aws-vm-up.md)" $adopt.blocked) }}
+            {{- end }}
             {{- $tags := dict
                   "project" "idp-rosa"
                   "owner" "platform-engineering"
@@ -70,6 +116,7 @@ spec:
                   "ttl" $spec.ttl
                   "idp:managed-by" "crossplane"
                   "idp:env" $env.env
+                  "idp:cluster" $env.cluster
                   "idp:team" $spec.team
                   "idp:request" (printf "%s.%s" $ns $name) }}
             {{- $userData := `#!/bin/bash
@@ -126,6 +173,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: security-group
+                {{- with get $ext "security-group" }}
+                crossplane.io/external-name: {{ . }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig
@@ -142,6 +192,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: egress-https
+                {{- with get $ext "egress-https" }}
+                crossplane.io/external-name: {{ . }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig
@@ -162,6 +215,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: admin-secret
+                {{- with get $ext "admin-secret" }}
+                crossplane.io/external-name: {{ . }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig
@@ -178,6 +234,9 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: instance
+                {{- with get $ext "instance" }}
+                crossplane.io/external-name: {{ . }}
+                {{- end }}
             spec:
               providerConfigRef:
                 kind: ClusterProviderConfig
@@ -186,7 +245,7 @@ spec:
                 region: {{ $env.region }}
                 ami: {{ $ami }}
                 instanceType: {{ $type }}
-                subnetId: {{ index $env.subnetIds 0 }}
+                subnetId: {{ $subnet }}
                 vpcSecurityGroupIdSelector:
                   matchControllerRef: true
                 iamInstanceProfile: {{ $env.instanceProfile }}
