@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **fix(apis):** adopt aws vm resources whose earlier create failed
 - **feat(apis):** adopt aws golden-path vms after a cluster rebuild
 - **fix(apis):** give the azure vm network interface its subnet id directly
 - **fix(apis):** adopt the azure vm subnet link and shutdown schedule after a rebuild
