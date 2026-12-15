@@ -77,8 +77,10 @@ spec:
                    no name of their own: their external name is the full Azure ID, which needs the subscription. Without
                    it they are created, not adopted, so a rebuild fails on them with "already exists". */}}
             {{- $rgId := "" }}
+            {{- $subnetId := "" }}
             {{- with $env.subscriptionId }}
             {{- $rgId = printf "/subscriptions/%s/resourceGroups/%s" . $rg }}
+            {{- $subnetId = printf "%s/providers/Microsoft.Network/virtualNetworks/vnet-%s/subnets/vms" $rgId $id }}
             {{- end }}
             {{- $tags := dict
                   "idp:vm" $id
@@ -216,8 +218,8 @@ spec:
             metadata:
               annotations:
                 gotemplating.fn.crossplane.io/composition-resource-name: subnet-security-group
-                {{- with $rgId }}
-                crossplane.io/external-name: {{ printf "%s/providers/Microsoft.Network/virtualNetworks/vnet-%s/subnets/vms" . $id }}
+                {{- with $subnetId }}
+                crossplane.io/external-name: {{ . }}
                 {{- end }}
             spec:
               providerConfigRef:
@@ -242,11 +244,20 @@ spec:
               forProvider:
                 resourceGroupName: {{ $rg }}
                 location: {{ $loc }}
+                {{- /* ipConfiguration is an atomic list: each apply replaces it whole. A selector in it makes the
+                       reference resolver write subnetId back after every apply, and the two keep rewriting the
+                       resource (thousands of generations, Crossplane's watch circuit breaker trips). So give the
+                       subnet's ID directly when the subscription is known. Until the subnet exists Azure refuses the
+                       interface and Crossplane retries. */}}
                 ipConfiguration:
                   - name: internal
                     privateIpAddressAllocation: Dynamic
+                    {{- with $subnetId }}
+                    subnetId: {{ . }}
+                    {{- else }}
                     subnetIdSelector:
                       matchControllerRef: true
+                    {{- end }}
                 tags: {{ $tags | toJson }}
             ---
             apiVersion: v1
