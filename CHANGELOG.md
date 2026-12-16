@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **chore(clusters)!:** remove the monday vms on aws and azure
 - **feat(clusters):** request a wednesday bucket and resource group as team requests
 - **feat(apis):** add the azure resource group team request
 - **feat(apis):** add the aws bucket team request
