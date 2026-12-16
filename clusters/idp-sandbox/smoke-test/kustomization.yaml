@@ -11,3 +11,5 @@ resources:
   - resource-group.yaml
   - demo-bucket.yaml
   - demo-resource-group.yaml
+  - wednesday-bucket.yaml
+  - wednesday-resource-group.yaml
