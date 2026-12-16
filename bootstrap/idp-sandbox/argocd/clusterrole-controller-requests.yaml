@@ -16,3 +16,6 @@ rules:
   - apiGroups: [storage.idp.internal]
     resources: [awsbuckets]
     verbs: [create, update, patch, delete]
+  - apiGroups: [resources.idp.internal]
+    resources: [azureresourcegroups]
+    verbs: [create, update, patch, delete]

@@ -21,3 +21,5 @@ spec:
       kind: "*"
     - group: storage.idp.internal
       kind: "*"
+    - group: resources.idp.internal
+      kind: "*"

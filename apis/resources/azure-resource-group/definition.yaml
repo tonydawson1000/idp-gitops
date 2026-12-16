@@ -1,0 +1,61 @@
+# The Azure resource group golden path (ADR-0029 in idp-rosa): a team request for one empty resource group, the
+# container a team's Azure resources go in. Namespaced: a request lives in its team's namespace (idp-requests for now)
+# and deletes the group, and anything in it, when it is deleted.
+# The group is named "<groupPrefix>-<team>-<request name>", so a rebuilt cluster adopts it (ADR-0019). The prefix and
+# region come from idp-rosa's config through the idp-platform EnvironmentConfig; Azure Policy and the bootstrap's
+# admission policy refuse any other name, region or a missing tag.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: azureresourcegroups.resources.idp.internal
+spec:
+  scope: Namespaced
+  group: resources.idp.internal
+  names:
+    kind: AzureResourceGroup
+    plural: azureresourcegroups
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: GROUP
+          type: string
+          jsonPath: .status.resourceGroupName
+        - name: TEAM
+          type: string
+          jsonPath: .spec.team
+        - name: TTL
+          type: string
+          jsonPath: .spec.ttl
+        - name: READY
+          type: string
+          jsonPath: .status.conditions[?(@.type=='Ready')].status
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [ttl, team]
+              properties:
+                ttl:
+                  description: Date (YYYY-MM-DD) after which the group should be deleted. Reported by make cost-check.
+                  type: string
+                  pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                team:
+                  description: Owning team, for the group's name, tags and cost. Fixed once the group exists.
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 20
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: team can't change once the group exists (it is part of the group's name).
+            status:
+              type: object
+              properties:
+                resourceGroupName:
+                  description: The resource group's name in Azure.
+                  type: string
+                location:
+                  type: string
