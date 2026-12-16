@@ -7,3 +7,5 @@ resources:
   - compute/aws-virtual-machine/composition.yaml
   - compute/azure-virtual-machine/definition.yaml
   - compute/azure-virtual-machine/composition.yaml
+  - resources/azure-resource-group/definition.yaml
+  - resources/azure-resource-group/composition.yaml

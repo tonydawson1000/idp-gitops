@@ -1,0 +1,85 @@
+# What an AzureResourceGroup request becomes (ADR-0029 in idp-rosa): one empty resource group, named
+# <groupPrefix>-<team>-<request>, in the platform's region, with every tag Azure Policy requires. Empty, so free.
+#
+# The prefix and region come from the idp-platform EnvironmentConfig (make gitops-up phase 7, from idp-rosa's
+# config/<env>/azure.yaml). The group's name is fixed by the request, so after a cluster rebuild Crossplane adopts it
+# by name (ADR-0019): no lookup needed.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: azureresourcegroups.resources.idp.internal
+spec:
+  compositeTypeRef:
+    apiVersion: resources.idp.internal/v1alpha1
+    kind: AzureResourceGroup
+  mode: Pipeline
+  pipeline:
+    - step: platform-settings
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: idp-platform
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $xr := .observed.composite.resource }}
+            {{- $env := index .context "apiextensions.crossplane.io/environment" }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $name := $xr.metadata.name }}
+            {{- $spec := $xr.spec }}
+            {{- if not (and $env.cluster $env.azure $env.azure.location $env.azure.groupPrefix) }}
+            {{- fail "the idp-platform settings have no Azure part: run make gitops-up in idp-rosa (ADR-0029)" }}
+            {{- end }}
+            {{- if not (regexMatch "^[a-z0-9]+(-[a-z0-9]+)*$" $name) }}
+            {{- fail (printf "request name %q must be lowercase letters, digits and single hyphens" $name) }}
+            {{- end }}
+            {{- $group := printf "%s-%s-%s" $env.azure.groupPrefix $spec.team $name }}
+            {{- if gt (len $group) 90 }}
+            {{- fail (printf "resource group name %s is %d characters; Azure allows 90: shorten the request name" $group (len $group)) }}
+            {{- end }}
+            ---
+            apiVersion: azure.m.upbound.io/v1beta1
+            kind: ResourceGroup
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: resource-group
+                crossplane.io/external-name: {{ $group }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                location: {{ $env.azure.location }}
+                tags: {{ dict
+                    "project" "idp-rosa"
+                    "owner" "platform-engineering"
+                    "cost-center" "idp-poc"
+                    "managed-by" "crossplane"
+                    "env" $env.env
+                    "ttl" $spec.ttl
+                    "idp:managed-by" "crossplane"
+                    "idp:env" $env.env
+                    "idp:cluster" $env.cluster
+                    "idp:team" $spec.team
+                    "idp:request" (printf "%s.%s" $ns $name) | toJson }}
+            ---
+            apiVersion: resources.idp.internal/v1alpha1
+            kind: AzureResourceGroup
+            status:
+              resourceGroupName: {{ $group }}
+              location: {{ $env.azure.location }}
+    - step: ready
+      functionRef:
+        name: function-auto-ready
