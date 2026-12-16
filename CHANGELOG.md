@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **feat(clusters):** request a wednesday bucket and resource group as team requests
 - **feat(clusters):** request a mixed set of wednesday resources on both clouds
 - **feat(clusters):** request the tuesday azure vm
 - **feat(clusters):** request the tuesday aws vm
