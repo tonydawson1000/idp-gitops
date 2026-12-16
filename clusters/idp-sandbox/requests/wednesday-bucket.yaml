@@ -1,0 +1,10 @@
+# The first bucket requested as a team request (ADR-0029 in idp-rosa), on 2026-12-16. Becomes
+# mlz-idp-sandbox-platform-wednesday-02 with every platform default. Survives cluster rebuilds and is adopted by name.
+# To delete the bucket (only if it is empty), remove this file and its line in kustomization.yaml.
+apiVersion: storage.idp.internal/v1alpha1
+kind: AWSBucket
+metadata:
+  name: wednesday-02
+spec:
+  ttl: "2027-01-15"
+  team: platform

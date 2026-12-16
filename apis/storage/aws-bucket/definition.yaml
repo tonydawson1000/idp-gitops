@@ -1,0 +1,60 @@
+# The AWS bucket golden path (ADR-0029 in idp-rosa): a team request for one private S3 bucket with every platform
+# default (ADR-0022). Namespaced: a request lives in its team's namespace (idp-requests for now) and deletes the bucket
+# when it is deleted, but only if the bucket is empty.
+# The bucket is named "<bucketPrefix>-<team>-<request name>", so a rebuilt cluster adopts it (ADR-0019). The prefix
+# and region come from idp-rosa's config through the idp-platform EnvironmentConfig; IAM refuses any other name.
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: awsbuckets.storage.idp.internal
+spec:
+  scope: Namespaced
+  group: storage.idp.internal
+  names:
+    kind: AWSBucket
+    plural: awsbuckets
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: BUCKET
+          type: string
+          jsonPath: .status.bucketName
+        - name: TEAM
+          type: string
+          jsonPath: .spec.team
+        - name: TTL
+          type: string
+          jsonPath: .spec.ttl
+        - name: READY
+          type: string
+          jsonPath: .status.conditions[?(@.type=='Ready')].status
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: [ttl, team]
+              properties:
+                ttl:
+                  description: Date (YYYY-MM-DD) after which the bucket should be deleted. Reported by make cost-check.
+                  type: string
+                  pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+                team:
+                  description: Owning team, for the bucket's name, tags and cost. Fixed once the bucket exists.
+                  type: string
+                  pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  maxLength: 20
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: team can't change once the bucket exists (it is part of the bucket's name).
+            status:
+              type: object
+              properties:
+                bucketName:
+                  description: The bucket's name in AWS.
+                  type: string
+                arn:
+                  type: string

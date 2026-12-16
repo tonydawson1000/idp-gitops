@@ -1,0 +1,210 @@
+# What an AWSBucket request becomes (ADR-0029 in idp-rosa), the platform's bucket defaults (ADR-0022):
+#
+#   bucket               named <bucketPrefix>-<team>-<request>; never force-destroyed (a non-empty bucket stays)
+#   public access block  all four blocks on
+#   ownership controls   bucket owner enforced (ACLs off)
+#   encryption           SSE-S3 with a bucket key
+#   versioning           on
+#   lifecycle            old versions expire after 30 days; abandoned uploads and expired delete markers cleaned up
+#   bucket policy        refuses any request not over TLS
+#
+# The prefix and region come from the idp-platform EnvironmentConfig (make gitops-up phase 7, from idp-rosa's
+# config/<env>/crossplane.yaml). The bucket's name is fixed by the request, so after a cluster rebuild Crossplane
+# adopts it by name (ADR-0019): no lookup needed. The other parts are named after the bucket, so they are adopted too.
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: awsbuckets.storage.idp.internal
+spec:
+  compositeTypeRef:
+    apiVersion: storage.idp.internal/v1alpha1
+    kind: AWSBucket
+  mode: Pipeline
+  pipeline:
+    - step: platform-settings
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Reference
+              ref:
+                name: idp-platform
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: |
+            {{- $xr := .observed.composite.resource }}
+            {{- $env := index .context "apiextensions.crossplane.io/environment" }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $name := $xr.metadata.name }}
+            {{- $spec := $xr.spec }}
+            {{- if not (and $env.cluster $env.aws $env.aws.region $env.aws.bucketPrefix) }}
+            {{- fail "the idp-platform settings are missing: run make gitops-up in idp-rosa (ADR-0029)" }}
+            {{- end }}
+            {{- if not (regexMatch "^[a-z0-9]+(-[a-z0-9]+)*$" $name) }}
+            {{- fail (printf "request name %q must be lowercase letters, digits and single hyphens" $name) }}
+            {{- end }}
+            {{- $bucket := printf "%s-%s-%s" $env.aws.bucketPrefix $spec.team $name }}
+            {{- if gt (len $bucket) 63 }}
+            {{- fail (printf "bucket name %s is %d characters; AWS allows 63: shorten the request name" $bucket (len $bucket)) }}
+            {{- end }}
+            {{- $region := $env.aws.region }}
+            {{- $tags := dict
+                  "project" "idp-rosa"
+                  "owner" "platform-engineering"
+                  "cost-center" "idp-poc"
+                  "managed-by" "crossplane"
+                  "env" $env.env
+                  "ttl" $spec.ttl
+                  "idp:managed-by" "crossplane"
+                  "idp:env" $env.env
+                  "idp:cluster" $env.cluster
+                  "idp:team" $spec.team
+                  "idp:request" (printf "%s.%s" $ns $name) }}
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: Bucket
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: bucket
+                crossplane.io/external-name: {{ $bucket }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                forceDestroy: false
+                objectLockEnabled: false
+                tags: {{ $tags | toJson }}
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketPublicAccessBlock
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: public-access-block
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                blockPublicAcls: true
+                blockPublicPolicy: true
+                ignorePublicAcls: true
+                restrictPublicBuckets: true
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketOwnershipControls
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: ownership-controls
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                rule:
+                  objectOwnership: BucketOwnerEnforced
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketServerSideEncryptionConfiguration
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: encryption
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                rule:
+                  - applyServerSideEncryptionByDefault:
+                      sseAlgorithm: AES256
+                    bucketKeyEnabled: true
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketVersioning
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: versioning
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                versioningConfiguration:
+                  status: Enabled
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketLifecycleConfiguration
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: lifecycle
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                rule:
+                  - id: noncurrent-versions-30d
+                    status: Enabled
+                    filter:
+                      - prefix: ""
+                    noncurrentVersionExpiration:
+                      - noncurrentDays: 30
+                  - id: cleanup-uploads-and-delete-markers
+                    status: Enabled
+                    filter:
+                      - prefix: ""
+                    abortIncompleteMultipartUpload:
+                      - daysAfterInitiation: 7
+                    expiration:
+                      - expiredObjectDeleteMarker: true
+            ---
+            apiVersion: s3.aws.m.upbound.io/v1beta1
+            kind: BucketPolicy
+            metadata:
+              annotations:
+                gotemplating.fn.crossplane.io/composition-resource-name: policy
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: default
+              forProvider:
+                region: {{ $region }}
+                bucket: {{ $bucket }}
+                policy: {{ dict "Version" "2012-10-17" "Statement" (list (dict
+                    "Sid" "DenyInsecureTransport"
+                    "Effect" "Deny"
+                    "Principal" "*"
+                    "Action" "s3:*"
+                    "Resource" (list (printf "arn:aws:s3:::%s" $bucket) (printf "arn:aws:s3:::%s/*" $bucket))
+                    "Condition" (dict "Bool" (dict "aws:SecureTransport" "false")))) | toJson | toJson }}
+            ---
+            apiVersion: storage.idp.internal/v1alpha1
+            kind: AWSBucket
+            status:
+              bucketName: {{ $bucket }}
+              {{- with dig "resources" "bucket" "resource" "status" "atProvider" "arn" "" .observed }}
+              arn: {{ . }}
+              {{- end }}
+    - step: ready
+      functionRef:
+        name: function-auto-ready
