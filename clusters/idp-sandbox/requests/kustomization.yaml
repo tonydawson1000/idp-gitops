@@ -6,4 +6,6 @@ namespace: idp-requests
 resources:
   - namespace.yaml
   - tuesday-aws-vm.yaml
+  - wednesday-aws-vm.yaml
   - tuesday-azure-vm.yaml
+  - wednesday-azure-vm.yaml
