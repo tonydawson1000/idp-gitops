@@ -19,5 +19,7 @@ spec:
   namespaceResourceWhitelist:
     - group: compute.idp.internal
       kind: "*"
+    - group: storage.idp.internal
+      kind: "*"
     - group: resources.idp.internal
       kind: "*"
