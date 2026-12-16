@@ -1,0 +1,10 @@
+# The first resource group requested as a team request (ADR-0029 in idp-rosa), on 2026-12-16. Becomes
+# mlz-idp-sandbox-platform-wednesday-02, empty, so free. Survives cluster rebuilds and is adopted by name.
+# To delete the group and anything in it, remove this file and its line in kustomization.yaml.
+apiVersion: resources.idp.internal/v1alpha1
+kind: AzureResourceGroup
+metadata:
+  name: wednesday-02
+spec:
+  ttl: "2027-01-15"
+  team: platform
