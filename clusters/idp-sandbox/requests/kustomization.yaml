@@ -11,3 +11,5 @@ resources:
   - monday-azure-vm.yaml
   - tuesday-azure-vm.yaml
   - wednesday-azure-vm.yaml
+  - wednesday-bucket.yaml
+  - wednesday-resource-group.yaml
