@@ -1,7 +1,0 @@
-# TEMPORARY smoke test (ADR-0023, ADR-0025 in idp-rosa): raw S3 and Azure managed resources, created here to prove
-# the providers before the golden-path compositions existed. Empty: its buckets and resource groups were removed.
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-namespace: idp-smoke
-resources:
-  - namespace.yaml

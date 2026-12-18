@@ -17,7 +17,6 @@ with sync waves; the root waits for each wave to be Healthy. Child Applications 
 | 0 | `crossplane` | `platform-crossplane-install` | Crossplane 2.5.0 from its Helm chart, OpenShift-safe values |
 | 1 | `crossplane-packages` | `platform-crossplane-config` | The S3 provider and AWS provider family, the Azure provider family (which also runs the resource group controller), and the patch-and-transform function, pinned by digest; the `idp-platform` activation policy, which switches on only the managed resource kinds the platform uses (S3 and Azure's ResourceGroup) |
 | 2 | `crossplane-config` | `platform-crossplane-config` | AWS credentials by web identity (`ClusterProviderConfig` `default`); the Azure one is applied by the bootstrap (phase 4) because it holds IDs |
-| 3 | `smoke-test` | `platform-smoke-test` | TEMPORARY: bucket `mlz-idp-sandbox-platform-smoke-test` with every platform default, from raw S3 resources, and Azure resource group `mlz-idp-sandbox-platform-smoke-test` in `uksouth` |
 
 The packages can't become healthy until `make gitops-up` in `idp-rosa` has applied their runtime configuration
 (bootstrap phase 3), which carries the S3 provider's AWS role. Package objects carry
