@@ -11,7 +11,7 @@ metadata:
     app.kubernetes.io/managed-by: openshift-gitops
     argocd/aggregate-to-admin: "true"
 rules:
-  # Platform namespaces (idp-system, idp-smoke) and their configuration.
+  # Platform namespaces (idp-system, idp-requests) and their configuration.
   - apiGroups: [""]
     resources: [namespaces, configmaps]
     verbs: [create, update, patch, delete]
