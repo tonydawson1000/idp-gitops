@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(docs):** explain the eight argo cd applications on idp-sandbox
 - **chore(clusters)!:** remove the smoke-test buckets and resource groups
 - **chore(clusters)!:** remove all golden-path requests on aws and azure
 - **fix(apis):** drop the duplicate ready column from the request apis
