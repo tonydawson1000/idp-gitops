@@ -31,8 +31,9 @@ Bucket, BucketPublicAccessBlock, BucketVersioning, ...      managed resources (M
 S3 bucket mlz-idp-sandbox-platform-my-bucket in eu-west-2, tagged with team, env, ttl, request
 ```
 
-Crossplane then reconciles: it regularly (by default about once a minute) checks every managed resource against the cloud, and fixes
-any difference. Deleting the request deletes its managed resources, and they delete the cloud objects.
+Crossplane then reconciles: it regularly (by default about once a minute) checks every managed resource against
+the cloud, and fixes any difference. Deleting the request deletes its managed resources, and they delete the cloud
+objects.
 
 ## The building blocks
 
