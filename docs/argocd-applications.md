@@ -1,22 +1,21 @@
 # The Argo CD applications on idp-sandbox
 
-Argo CD (OpenShift GitOps) on idp-sandbox shows eight applications. One is the root and seven are its children.
+Argo CD (OpenShift GitOps) on idp-sandbox shows seven applications. One is the root and six are its children.
 Six of them, the root included, read from this repository. One, `crossplane`, reads a Helm chart. None of them makes
-anything in AWS or Azure on its own: only the request files under `clusters/idp-sandbox/requests/` (and, before it
-was emptied, `smoke-test/`) do, through Crossplane.
+anything in AWS or Azure on its own: only the request files under `clusters/idp-sandbox/requests/` do, through
+Crossplane.
 
 ## How they fit together
 
 ```text
 make gitops-up (idp-rosa)        applies bootstrap/idp-sandbox/ once: operator, Argo CD settings, projects, root app
-└── idp-sandbox-root             clusters/idp-sandbox/            creates the seven child Applications
+└── idp-sandbox-root             clusters/idp-sandbox/            creates the six child Applications
     ├── idp-system               wave 0  (no wave set)            namespace + cluster-info config map
     ├── crossplane               wave 0  Helm chart               Crossplane itself
     ├── crossplane-packages      wave 1  crossplane-packages/     providers and functions
     ├── crossplane-config        wave 2  crossplane-config/       the AWS sign-in (ClusterProviderConfig)
     ├── crossplane-apis          wave 2  apis/                    the golden-path APIs (XRDs + Compositions)
-    ├── requests                 wave 3  requests/                golden-path requests: these make cloud resources
-    └── smoke-test               wave 3  smoke-test/              TEMPORARY raw managed resources (now empty)
+    └── requests                 wave 3  requests/                golden-path requests: these make cloud resources
 ```
 
 This is the "app of apps" pattern. The root application's only job is to create the other applications. The bootstrap
@@ -27,18 +26,17 @@ wave. Crossplane has to be running (wave 0) before its packages can install (wav
 their kinds before the provider configuration and APIs can use them (wave 2). The APIs have to exist before anyone
 can make a request (wave 3).
 
-## The eight applications
+## The seven applications
 
 | Application | Project | Source | Deploys into | What it deploys | Cloud resources? |
 |---|---|---|---|---|---|
-| `idp-sandbox-root` | `platform-root` | this repo, `clusters/idp-sandbox` | `openshift-gitops` | The seven child `Application` objects, nothing else | No |
+| `idp-sandbox-root` | `platform-root` | this repo, `clusters/idp-sandbox` | `openshift-gitops` | The six child `Application` objects, nothing else | No |
 | `idp-system` | `platform` | this repo, `clusters/idp-sandbox/idp-system` | `idp-system` | The `idp-system` namespace and the `cluster-info` config map | No |
 | `crossplane` | `platform-crossplane-install` | Helm chart `crossplane` 2.5.0 from `charts.crossplane.io/stable` | `crossplane-system` | Crossplane core: its two deployments (`crossplane`, `crossplane-rbac-manager`), webhook service, TLS secrets, service accounts and cluster roles | No |
 | `crossplane-packages` | `platform-crossplane-config` | this repo, `clusters/idp-sandbox/crossplane-packages` | cluster-wide | 9 providers (the AWS and Azure families, plus AWS EC2, S3, Secrets Manager and Azure compute, DevTest Labs, Key Vault, network), 4 composition functions, and the activation policy that turns on only the managed-resource kinds the platform uses | No |
 | `crossplane-config` | `platform-crossplane-config` | this repo, `clusters/idp-sandbox/crossplane-config` | cluster-wide | The AWS provider's `ClusterProviderConfig` named `default`, which signs in with the cluster's AWS role (IRSA) | No: it says *how* to sign in, it makes nothing |
 | `crossplane-apis` | `platform-crossplane-config` | this repo, `apis` | cluster-wide | The four golden-path APIs, each an XRD (the API's schema) and a Composition (what it builds): `AWSBucket`, `AWSVirtualMachine`, `AzureResourceGroup`, `AzureVirtualMachine` | No: an API makes nothing until someone requests it |
 | `requests` | `platform-requests` | this repo, `clusters/idp-sandbox/requests` | `idp-requests` | The `idp-requests` namespace and one file per golden-path request. **Each request makes real AWS or Azure resources** | **Yes**, one set per request file. Now none: the namespace only (PR #38) |
-| `smoke-test` | `platform-smoke-test` | this repo, `clusters/idp-sandbox/smoke-test` | `idp-smoke` | TEMPORARY: the `idp-smoke` namespace, and raw S3 buckets and Azure resource groups that proved the providers before the APIs existed | **Yes**, while it held resources. Now none: the namespace only (PR #39) |
 
 ### idp-sandbox-root
 
@@ -96,10 +94,11 @@ Golden-path requests kept in this repository, one file per request, in `idp-requ
 come from: a file here becomes an XR (a request object), the Composition turns it into managed resources, and the
 providers create them in AWS or Azure. Deleting the file deletes everything the request made, in the cloud too.
 
-### smoke-test
+## Removed applications
 
-TEMPORARY. Raw managed resources (no API in between) that proved the S3 and Azure providers worked before the
-golden-path APIs existed. Emptied by PR #39, so the application now holds only its namespace and can be removed.
+- **`smoke-test`** (removed in PR #41): TEMPORARY raw S3 buckets and Azure resource groups, with no API in
+  between, that proved the providers before the golden-path APIs existed. Its resources were deleted first (PR #39),
+  then the Application, its project and its controller role.
 
 ## What Argo CD does not manage
 
@@ -113,8 +112,8 @@ golden-path APIs existed. Emptied by PR #39, so the application now holds only i
 ## Questions you might be asked
 
 **Does Argo CD manage any AWS or Azure resources?** Not directly. Argo CD manages Kubernetes objects. Some of those
-objects (the requests, and the smoke-test resources) are Crossplane resources, and Crossplane makes the matching
-cloud resources. With `requests/` and `smoke-test/` empty, Crossplane manages nothing in either cloud
+objects (the requests) are Crossplane resources, and Crossplane makes the matching cloud resources. With
+`requests/` empty, Crossplane manages nothing in either cloud
 (`oc get managed -A` returns no resources).
 
 **Why does deleting an Application not delete what it made?** No application has the `resources-finalizer`
@@ -129,6 +128,6 @@ repository.
 **What are projects for?** Each project is an allow list: which repository an application may read, and which kinds
 and namespaces it may deploy. A mistake in one application's folder can't deploy something outside its project.
 
-**What happens when the cluster is destroyed?** All eight applications and everything they deployed go with it.
+**What happens when the cluster is destroyed?** All seven applications and everything they deployed go with it.
 Nothing in AWS or Azure depends on them once the requests are gone. On the next `make sandbox-up` the bootstrap
 recreates the root, and the root recreates the rest from git.

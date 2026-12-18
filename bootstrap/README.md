@@ -23,7 +23,6 @@ The projects:
 | `platform` | this repo | Namespaces, and config maps in `idp-system` |
 | `platform-crossplane-install` | the Crossplane Helm chart repository | The chart's ClusterRoles and bindings; service accounts, secrets, services and deployments in `crossplane-system` |
 | `platform-crossplane-config` | this repo | Crossplane `Provider` and `Function` packages and the AWS `ClusterProviderConfig`; nothing namespaced |
-| `platform-smoke-test` | this repo | TEMPORARY: raw S3 resources and an Azure resource group in `idp-smoke`, until the golden-path API exists |
 
 Every project is an allow list. A new component needs a project entry and, usually, a controller role here, both
 reviewed as security changes.

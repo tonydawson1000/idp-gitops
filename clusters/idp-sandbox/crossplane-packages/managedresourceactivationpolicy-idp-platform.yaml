@@ -11,7 +11,7 @@ metadata:
   name: idp-platform
 spec:
   activate:
-    # AWS S3 (bucket golden path; smoke test)
+    # AWS S3 (bucket golden path)
     - buckets.s3.aws.m.upbound.io
     - bucketpublicaccessblocks.s3.aws.m.upbound.io
     - bucketownershipcontrols.s3.aws.m.upbound.io
@@ -34,5 +34,5 @@ spec:
     - vaults.keyvault.azure.m.upbound.io
     - accesspolicies.keyvault.azure.m.upbound.io
     - globalvmshutdownschedules.devtestlab.azure.m.upbound.io
-    # Azure (resource group golden path; smoke test)
+    # Azure (resource group golden path)
     - resourcegroups.azure.m.upbound.io
