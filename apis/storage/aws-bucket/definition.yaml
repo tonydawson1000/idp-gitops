@@ -27,9 +27,6 @@ spec:
         - name: TTL
           type: string
           jsonPath: .spec.ttl
-        - name: READY
-          type: string
-          jsonPath: .status.conditions[?(@.type=='Ready')].status
       schema:
         openAPIV3Schema:
           type: object
