@@ -13,7 +13,7 @@ architecture decisions (ADRs) and runbooks.
 | `bootstrap/<cluster>/` | Applied once per cluster by a script: OpenShift GitOps and the root application |
 | `clusters/<cluster>/` | The cluster's root application and ApplicationSets |
 | `tenants/<team>.yaml` | One file per team: registers its request repository |
-| `docs/` | Explanations: [the Argo CD applications on idp-sandbox](docs/argocd-applications.md) |
+| `docs/` | Explanations: [the Argo CD applications on idp-sandbox](docs/argocd-applications.md), [Crossplane on idp-sandbox](docs/crossplane.md) |
 | `services/` | Platform components: Crossplane, providers, policy (later `idp-services`) |
 | `apis/` | Golden-path APIs: XRDs and Compositions (later `idp-apis`) |
 

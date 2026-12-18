@@ -5,6 +5,7 @@ by [git-cliff](https://git-cliff.org). **Do not edit by hand.** Run `make change
 
 ## 2026-12
 
+- **docs(docs):** explain crossplane on idp-sandbox
 - **docs(docs):** explain the seven argo cd applications on idp-sandbox
 - **chore(clusters)!:** remove the temporary smoke-test application
 - **chore(clusters)!:** remove the smoke-test buckets and resource groups
