@@ -5,10 +5,8 @@ kind: Kustomization
 namespace: idp-requests
 resources:
   - namespace.yaml
-  - monday-aws-vm.yaml
   - tuesday-aws-vm.yaml
   - wednesday-aws-vm.yaml
-  - monday-azure-vm.yaml
   - tuesday-azure-vm.yaml
   - wednesday-azure-vm.yaml
   - wednesday-bucket.yaml
