@@ -27,9 +27,6 @@ spec:
         - name: VM
           type: string
           jsonPath: .status.vmName
-        - name: READY
-          type: string
-          jsonPath: .status.conditions[?(@.type=='Ready')].status
       schema:
         openAPIV3Schema:
           type: object
